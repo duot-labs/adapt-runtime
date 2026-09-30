@@ -1,0 +1,49 @@
+% MLSys 2025 LaTeX Style File
+% Based on ICML/MLSys official conference formatting guidelines
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{mlsys2025}[2025/01/01 v1.0 MLSys 2025 Style File]
+
+\RequirePackage{times}
+\RequirePackage{helvet}
+\RequirePackage{courier}
+\RequirePackage{graphicx}
+\RequirePackage{url}
+\RequirePackage{hyperref}
+
+% Page dimensions
+\setlength{\paperheight}{11in}
+\setlength{\paperwidth}{8.5in}
+\setlength{\textwidth}{6.5in}
+\setlength{\textheight}{9.0in}
+\setlength{\topmargin}{-0.5in}
+\setlength{\oddsidemargin}{1.0in}
+\addtolength{\oddsidemargin}{-1in}
+\setlength{\evensidemargin}{\oddsidemargin}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.0in}
+
+\newcommand{\mlsystitle}[1]{
+  \begin{center}
+    {\Large\bfseries #1 \par}
+  \end{center}
+  \vskip 0.2in
+}
+
+\newcommand{\mlsystitlerunning}[1]{\def\@mlsystitlerunning{#1}}
+
+\newcommand{\mlsyssetsymbol}[2]{}
+
+\newenvironment{mlsysauthorlist}{%
+  \begin{center}\bfseries
+}{%
+  \end{center}
+}
+
+\newcommand{\mlsysauthor}[2]{#1\quad}
+\newcommand{\mlsysaffiliation}[2]{\vskip 0.05in \centerline{\small #2}}
+\newcommand{\mlsyscorrespondingauthor}[2]{}
+\newcommand{\mlsyskeywords}[1]{\vskip 0.05in \centerline{\small \textbf{Keywords:} #1}}
+\newcommand{\printAffiliationsAndNotice}[1]{}
+
+\end{package}
