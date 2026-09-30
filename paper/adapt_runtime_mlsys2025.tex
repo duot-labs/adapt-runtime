@@ -96,6 +96,7 @@ where $\mathcal{P}_{\text{sys}}$ is the system instruction, $\mathcal{S}_{\text{
 \label{tab:workload-char}
 \vskip 0.1in
 \begin{center}
+\resizebox{\columnwidth}{!}{%
 \begin{small}
 \begin{tabular}{lccc}
 \toprule
@@ -106,7 +107,8 @@ GAIA Assistant~\cite{mialon2023gaia} & 5.2 & 1,840--4,096 & 0.8--3.5 s \\
 SWE-bench~\cite{jimenez2024swebench} & 8.4 & 4,200--12,800 & 1.5--14.2 s \\
 \bottomrule
 \end{tabular}
-\end{small}
+\end{small}%
+}
 \end{center}
 \vskip -0.1in
 \end{table}
@@ -282,6 +284,7 @@ Requests arrive following a Poisson process with arrival rate $\lambda \in [2.0,
 \label{tab:main-results}
 \vskip 0.15in
 \begin{center}
+\resizebox{\textwidth}{!}{%
 \begin{small}
 \begin{sc}
 \begin{tabular}{llcccccc}
@@ -302,7 +305,8 @@ Workload & Serving Engine & Prefill Hit Rate & TTFT p50 & TTFT p95 & TTFT p99 & 
 \bottomrule
 \end{tabular}
 \end{sc}
-\end{small}
+\end{small}%
+}
 \end{center}
 \vskip -0.1in
 \end{table*}
@@ -327,11 +331,12 @@ We evaluate cache eviction algorithms under heavy memory pressure (simulated by 
 \label{tab:ablation-eviction}
 \vskip 0.1in
 \begin{center}
+\resizebox{\columnwidth}{!}{%
 \begin{small}
 \begin{sc}
 \begin{tabular}{lcccc}
 \toprule
-Eviction Policy & Hit Rate & TTFT p50 & TTFT p99 & Evictions \\
+Eviction Policy & Hit Rate & p50 TTFT & p99 TTFT & Evictions \\
 \midrule
 FIFO            & 64.2\% & 85 ms & 1,620 ms & 4,820 \\
 LRU (Baseline)  & 76.8\% & 52 ms & 1,180 ms & 3,410 \\
@@ -340,7 +345,8 @@ LFU             & 79.4\% & 48 ms & 980 ms   & 3,120 \\
 \bottomrule
 \end{tabular}
 \end{sc}
-\end{small}
+\end{small}%
+}
 \end{center}
 \vskip -0.1in
 \end{table}
@@ -356,11 +362,12 @@ We assess the sensitivity of the lead-time parameter $\delta_{\text{lead}}$ in h
 \label{tab:ablation-prefetch}
 \vskip 0.1in
 \begin{center}
+\resizebox{\columnwidth}{!}{%
 \begin{small}
 \begin{sc}
 \begin{tabular}{lccc}
 \toprule
-Lead-Time $\delta_{\text{lead}}$ & Resume TTFT & PCIe Bus Util & Staging Hits \\
+Lead-Time $\delta_{\text{lead}}$ & Resume TTFT & PCIe Util & Staging Hits \\
 \midrule
 $0\text{ ms}$ (On-Demand) & 182 ms & 22.4\% & 0.0\% \\
 $150\text{ ms}$ (Late)    & 94 ms  & 41.2\% & 62.4\% \\
@@ -369,7 +376,8 @@ $600\text{ ms}$ (Early)   & 25 ms  & 52.1\% & 98.4\% \\
 \bottomrule
 \end{tabular}
 \end{sc}
-\end{small}
+\end{small}%
+}
 \end{center}
 \vskip -0.1in
 \end{table}
@@ -385,11 +393,12 @@ Table~\ref{tab:ablation-routing} evaluates the balance parameter $\alpha$ in clu
 \label{tab:ablation-routing}
 \vskip 0.1in
 \begin{center}
+\resizebox{\columnwidth}{!}{%
 \begin{small}
 \begin{sc}
 \begin{tabular}{lcccc}
 \toprule
-Routing Policy & Hit Rate & TTFT p50 & TTFT p99 & QPS \\
+Routing Policy & Hit Rate & p50 TTFT & p99 TTFT & QPS \\
 \midrule
 $\alpha = 0.0$ (Load Only)  & 84.1\% & 48 ms & 940 ms & 38.2 \\
 $\alpha = 0.5$ (Balanced)   & 88.2\% & 32 ms & 510 ms & 44.1 \\
@@ -398,7 +407,8 @@ $\alpha = 1.0$ (Affinity Only) & 92.8\% & 26 ms & 780 ms & 39.8 \\
 \bottomrule
 \end{tabular}
 \end{sc}
-\end{small}
+\end{small}%
+}
 \end{center}
 \vskip -0.1in
 \end{table}
@@ -433,6 +443,7 @@ In this paper, we presented \textbf{adapt-runtime}, a policy-driven runtime and 
 \label{tab:config-full}
 \vskip 0.1in
 \begin{center}
+\resizebox{\columnwidth}{!}{%
 \begin{small}
 \begin{tabular}{llr}
 \toprule
@@ -450,7 +461,8 @@ Pinned Weight & $W_{\text{pin}}$ & $10^6$ \\
 Decay Half-Life & $\tau_{\text{decay}}$ & 10.0 s \\
 \bottomrule
 \end{tabular}
-\end{small}
+\end{small}%
+}
 \end{center}
 \vskip -0.1in
 \end{table}
