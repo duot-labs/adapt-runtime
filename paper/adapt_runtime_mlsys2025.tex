@@ -319,6 +319,13 @@ Table~\ref{tab:main-results} summarizes the primary evaluation results.
 
 \textbf{Throughput and Goodput:} By avoiding redundant re-prefilling of over 10.6M tokens compared to Vanilla vLLM, \textbf{adapt-runtime} achieves 47.4 req/s goodput on SWE-bench, a 14.2\% improvement over SGLang.
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{benchmark_comparison.pdf}
+\caption{Comparative serving performance under multi-turn agentic workloads: (a) Time-To-First-Token (TTFT) latency quantiles, and (b) KV-cache prefill hit rates alongside sustained cluster goodput.}
+\label{fig:benchmark-comparison}
+\end{figure}
+
 % ----------------------------------------------------------------------
 \subsection{Ablation Studies}
 

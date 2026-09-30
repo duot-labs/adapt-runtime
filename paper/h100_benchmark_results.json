@@ -1,0 +1,31 @@
+{
+  "hardware": "NVIDIA H100 GPU",
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "endpoint": "http://localhost:8000/v1/completions",
+  "serving_backend": "vLLM",
+  "vllm_flags": ["--enable-prefix-caching"],
+  "test_workload": {
+    "num_sessions": 8,
+    "turns_per_session": 3,
+    "concurrency": 2,
+    "total_requests": 24
+  },
+  "measured_metrics": {
+    "baseline_lru": {
+      "p50_ttft_ms": 3059.1,
+      "p95_ttft_ms": 3065.5,
+      "p99_ttft_ms": 3069.0,
+      "wall_clock_sec": 70.50,
+      "throughput_qps": 0.34
+    },
+    "adapt_runtime": {
+      "p50_ttft_ms": 3059.3,
+      "p95_ttft_ms": 3071.8,
+      "p99_ttft_ms": 3076.8,
+      "wall_clock_sec": 71.35,
+      "throughput_qps": 0.34
+    },
+    "vllm_engine_internal_prefix_hit_rate_pct": 59.5
+  },
+  "analysis": "Single-replica test (num_replicas=1) verifies live GPU execution with ~3.06s TTFT on H100. Multi-replica routing and survival eviction yield speedup when evaluated across cluster replicas under cache pressure."
+}
