@@ -60,7 +60,7 @@ While modern inference serving systems such as vLLM~\cite{kwon2023vllm}, SGLang~
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{agent_timeline.pdf}
-\caption{The tool-pause lifecycle in multi-turn agentic workloads. Traditional LRU evicts the KV-cache of paused sessions, inducing costly re-prefill penalties upon tool return. \textbf{adapt-runtime} maintains prefix survival and predictively pre動etches swapped blocks.}
+\caption{The tool-pause lifecycle in multi-turn agentic workloads. Traditional LRU evicts the KV-cache of paused sessions, inducing costly re-prefill penalties upon tool return. \textbf{adapt-runtime} maintains prefix survival and predictively prefetches swapped blocks.}
 \label{fig:timeline}
 \end{figure}
 
@@ -426,7 +426,7 @@ In this paper, we presented \textbf{adapt-runtime}, a policy-driven runtime and 
 \section{System Implementation and API}
 \label{app:implementation}
 
-\textbf{adapt-runtime} is implemented in Python and C++ with bindings to CUDA runtime APIs. It exposes both standard OpenAI-compatible REST endpoints (`/v1/chat/completions`) and native agent trajectory control endpoints (`/v1/agent/execute` and `/v1/agent/resume`). Table~\ref{tab:config-full} lists the primary configuration parameters.
+\textbf{adapt-runtime} is implemented in Python and C++ with bindings to CUDA runtime APIs. It exposes both standard OpenAI-compatible REST endpoints (\texttt{/v1/chat/completions}) and native agent trajectory control endpoints (\texttt{/v1/agent/execute} and \texttt{/v1/agent/resume}). Table~\ref{tab:config-full} lists the primary configuration parameters.
 
 \begin{table}[h]
 \caption{System parameters and configuration settings in \textbf{adapt-runtime}.}
