@@ -8,6 +8,11 @@ import asyncio
 import os
 import sys
 
+# Ensure local repository root is prioritized over installed packages
+repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if repo_root not in sys.path:
+    sys.path.insert(0, repo_root)
+
 from adapt_runtime.simulator.harness import BenchmarkHarness
 from adapt_runtime.backends.vllm_adapter import vLLMBackendAdapter
 

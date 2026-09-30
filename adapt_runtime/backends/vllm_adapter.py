@@ -67,10 +67,15 @@ class vLLMBackendAdapter(BaseBackendAdapter):
             ttft_ms = (time.time() - start_time) * 1000.0
 
             # Extract vLLM usage stats if available
-            usage = data.get("usage") or {}
+            usage = data.get("usage") if isinstance(data, dict) else {}
+            usage = usage or {}
             prompt_tokens = usage.get("prompt_tokens", len(tokens)) or len(tokens)
-            prompt_details = usage.get("prompt_tokens_details") or {}
-            cached_tokens = prompt_details.get("cached_tokens", 0) or 0
+            prompt_details = usage.get("prompt_tokens_details")
+            cached_tokens = (
+                prompt_details.get("cached_tokens", 0)
+                if isinstance(prompt_details, dict)
+                else 0
+            ) or 0
             hit_ratio = cached_tokens / float(prompt_tokens) if prompt_tokens > 0 else 0.0
 
             self.total_requests += 1
@@ -83,7 +88,10 @@ class vLLMBackendAdapter(BaseBackendAdapter):
                 "prefill_hit_ratio": round(hit_ratio, 4),
             }
         except Exception as e:
-            logger.warning(f"vLLM request to {self.endpoint_url} failed ({e}), falling back to mock output.")
+            import traceback
+            tb = traceback.format_exc()
+            logger.warning(f"vLLM request to {self.endpoint_url} failed ({e})\n{tb}")
+            print(f"[vLLM Error Detail]: {e}\n{tb}", file=sys.stderr)
             # Fallback stub output if vLLM instance is unreachable
             gen_text = f"[vLLM Adapter Mock Output for '{session_id}']: Processed {len(tokens)} tokens."
             return {
