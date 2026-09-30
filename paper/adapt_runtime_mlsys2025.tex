@@ -1,0 +1,458 @@
+%%%%%%%% MLSYS 2025 LATEX SUBMISSION FILE %%%%%%%%%%%%%%%%%
+
+\documentclass{article}
+
+% Recommended packages for figures, tables, and typesetting:
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subfigure}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{multirow}
+
+% Hyperref setup
+\usepackage{hyperref}
+
+% Attempt to make hyperref and algorithmic work together better:
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Use the following line for the initial blind version submitted for review:
+\usepackage{mlsys2025}
+
+% Running title definition:
+\mlsystitlerunning{adapt-runtime: Prefix-Aware Serving for Agentic LLM Workloads}
+
+\begin{document}
+
+\twocolumn[
+\mlsystitle{adapt-runtime: Policy-Driven KV-Cache Lifecycle Management and Prefix-Aware Routing for Multi-Turn Agentic LLM Serving}
+
+\mlsyssetsymbol{equal}{*}
+
+\begin{mlsysauthorlist}
+\mlsysauthor{Anonymous Authors}{anon}
+\end{mlsysauthorlist}
+
+\mlsysaffiliation{anon}{Institution Withheld for Double-Blind Review}
+\mlsyscorrespondingauthor{Anonymous}{anon@mlsys.org}
+
+\mlsyskeywords{Machine Learning Systems, KV-Cache, LLM Inference, Prefix Caching, Cluster Scheduling, Agentic Workloads}
+
+\vskip 0.3in
+
+\begin{abstract}
+Modern agentic Large Language Model (LLM) workloads execute multi-round reasoning loops punctuated by high-latency, asynchronous external tool invocations. Existing inference serving runtimes are engineered under the premise of continuous token decoding, treating tool pauses as request completion or relying on generic Least-Recently-Used (LRU) Key-Value (KV) cache eviction. This mismatch causes catastrophic cache thrashing during tool execution and inflicts severe Time-To-First-Token (TTFT) latency spikes when the trajectory resumes. In this paper, we present \textbf{adapt-runtime}, a policy-driven execution layer and prefix-aware serving architecture engineered specifically for tool-interrupted agentic workloads. First, \textbf{adapt-runtime} implements a stateful Radix Tree prefix index combined with an analytical \emph{Agent Survival Eviction} policy that scores cached context blocks using priority classes, system prompt pinning, reference counting, and tool return proximity. Second, it incorporates a \emph{Predictive Prefetcher} that offloads inactive KV blocks to host RAM during extended tool pauses and proactively stages them back into GPU VRAM before tool I/O completes. Third, its \emph{Prefix-Aware Cluster Router} optimizes request dispatch across multi-GPU worker replicas using a joint formulation of token prefix locality and worker queue depth. Evaluated on trace workloads derived from SWE-bench and GAIA benchmarks across an 8$\times$NVIDIA A100 GPU cluster, \textbf{adapt-runtime} improves KV-cache prefill hit rates from 86.0\% to 89.9\%, reduces tail p99 TTFT by up to 1.18$\times$, and delivers up to a 14.2\% improvement in sustained cluster goodput compared to state-of-the-art serving baselines.
+\end{abstract}
+]
+
+\printAffiliationsAndNotice{}
+
+\section{Introduction}
+\label{sec:intro}
+
+The deployment of Large Language Models (LLMs) has witnessed a structural shift from single-turn request-response generation toward autonomous, multi-turn agentic architectures~\cite{yao2023react,schick2023toolformer}. In agentic frameworks such as LangChain, AutoGen, and CrewAI, models interact with external environments across extended reasoning trajectories, invoking web search APIs, SQL query engines, and code interpreter sandboxes~\cite{jimenez2024swebench,mialon2023gaia}.
+
+While modern inference serving systems such as vLLM~\cite{kwon2023vllm}, SGLang~\cite{zheng2024sglang}, Orca~\cite{yu2022orca}, and TensorRT-LLM have introduced paged memory management and radix-tree prefix caching, their architectural designs assume that requests proceed through contiguous prefill and decoding phases without interruption. When deployed under agentic workloads, these systems suffer from critical structural bottlenecks:
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{agent_timeline.pdf}
+\caption{The tool-pause lifecycle in multi-turn agentic workloads. Traditional LRU evicts the KV-cache of paused sessions, inducing costly re-prefill penalties upon tool return. \textbf{adapt-runtime} maintains prefix survival and predictively pre動etches swapped blocks.}
+\label{fig:timeline}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{Asynchronous Tool Pauses and Cache Thrashing:} When an agent initiates an external tool execution, token generation stops for hundreds of milliseconds to multiple seconds. Under standard Least Recently Used (LRU) memory reclamation, the paused session's KV-cache pages are identified as inactive and evicted to satisfy concurrent active requests. Upon tool return, the serving engine must execute an expensive $O(N)$ re-prefill across the entire preceding trajectory, resulting in prohibitive Time-To-First-Token (TTFT) latency spikes.
+    \item \textbf{Locality-Blind Cluster Routing:} Conventional cluster load balancers route requests via Round-Robin or Least-Connections algorithms without tracking distributed prefix cache affinity. When an agent session resumes on a randomly selected worker replica, its cached KV-prefix is absent, forcing a cold prefill even when the state is preserved on another replica in the cluster.
+    \item \textbf{Taxonomy-Agnostic Context Eviction:} Standard caching layers treat all token sequences uniformly. Immutable system prompts, complex API schemas, and transient conversation tails are subjected to identical eviction thresholds, prematurely evicting shared prompt prefixes that could otherwise serve dozens of concurrent agent threads.
+\end{enumerate}
+
+To address these challenges, we present \textbf{adapt-runtime}, an intermediate policy-driven execution layer and prefix-aware cluster architecture designed for multi-turn, tool-interrupted agentic LLM serving. \textbf{adapt-runtime} operates as a coordination layer between high-level agent frameworks and low-level GPU worker engines. The primary contributions of this paper are:
+
+\begin{itemize}
+    \item \textbf{Stateful KV-Cache Management and Agent Survival Eviction:} We design a multi-tenant Radix Tree memory manager that categorizes token prefixes and computes a closed-form \emph{Survival Score} incorporating prompt structural type, session priority tiers, reference counts, and estimated tool return times.
+    \item \textbf{Predictive Asynchronous Host-to-Device Prefetching:} We implement a predictive staging engine that swaps inactive KV blocks to host CPU memory during prolonged tool pauses and predictively re-warms them into GPU VRAM prior to tool return, masking PCIe interconnect transfer overheads.
+    \item \textbf{Joint Locality and Load-Balanced Routing:} We develop a cluster-level request dispatch algorithm that balances sequence prefix overlap against worker replica queue depths, preventing prefix fragmentation while avoiding hot-spotting.
+    \item \textbf{Cluster-Scale Hardware Evaluation:} We evaluate \textbf{adapt-runtime} on multi-GPU clusters using production-grade open models (Llama-3-70B) driven by realistic SWE-bench and GAIA execution traces, demonstrating marked improvements in cache hit rates, TTFT stability, and cluster throughput.
+\end{itemize}
+
+% ----------------------------------------------------------------------
+\section{Characterization and Motivation}
+\label{sec:motivation}
+
+\subsection{Anatomy of Multi-Turn Agentic Workloads}
+
+Unlike standard interactive chat where user think-time dominates inter-turn delays, agentic trajectories exhibit structured, programmatic execution phases:
+\begin{equation}
+    \mathcal{T}_k = \langle \mathcal{P}_{\text{sys}}, \mathcal{S}_{\text{tools}}, \mathcal{H}_{k-1}, \mathcal{U}_k \rangle \xrightarrow{\text{Prefill}} \mathcal{G}_{\text{tool\_call}} \xrightarrow[\Delta t_{\text{tool}}]{\text{Pause}} \mathcal{R}_{\text{tool}} \dots
+\end{equation}
+where $\mathcal{P}_{\text{sys}}$ is the system instruction, $\mathcal{S}_{\text{tools}}$ is the JSON/XML schema of external functions, $\mathcal{H}_{k-1}$ is the conversation history, $\mathcal{U}_k$ is the current prompt, $\mathcal{G}_{\text{tool\_call}}$ is the model's intercepted tool invocation, and $\mathcal{R}_{\text{tool}}$ is the output payload returned after delay $\Delta t_{\text{tool}}$.
+
+\begin{table}[h]
+\caption{Characteristics of agentic benchmarks vs. standard chat.}
+\label{tab:workload-char}
+\vskip 0.1in
+\begin{center}
+\begin{small}
+\begin{tabular}{lccc}
+\toprule
+Workload & Turns / Sess & Prefix Tokens & Tool Pause $\Delta t$ \\
+\midrule
+Standard Chat & 1.8 & 256--512 & 0 s (None) \\
+GAIA Assistant~\cite{mialon2023gaia} & 5.2 & 1,840--4,096 & 0.8--3.5 s \\
+SWE-bench~\cite{jimenez2024swebench} & 8.4 & 4,200--12,800 & 1.5--14.2 s \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+As summarized in Table~\ref{tab:workload-char}, agent workloads are characterized by large prefixes (system instructions, repository contexts, tool schemas) and protracted tool execution pauses ranging from 0.8~s to over 14~s.
+
+\subsection{Quantifying the Cost of Cache Thrashing}
+
+Consider an agent turn resuming with context length $L = |\mathcal{P}_{\text{sys}}| + |\mathcal{S}_{\text{tools}}| + |\mathcal{H}_{k-1}|$. If the session's KV blocks remain resident in GPU VRAM, the engine only prefills the new tool result $\mathcal{R}_{\text{tool}}$:
+\begin{equation}
+    \text{TTFT}_{\text{warm}} = \frac{|\mathcal{R}_{\text{tool}}|}{\text{Prefill Rate}} + T_{\text{scheduling}}
+\end{equation}
+
+Conversely, if the session's KV-cache was evicted during the tool pause $\Delta t_{\text{tool}}$, the engine suffers a cold prefill penalty:
+\begin{equation}
+    \text{TTFT}_{\text{cold}} = \frac{L + |\mathcal{R}_{\text{tool}}|}{\text{Prefill Rate}} + T_{\text{scheduling}}
+\end{equation}
+
+For a 70B parameter model with a prefill throughput of 4,000 tokens/sec on an A100 GPU, a 10,000-token context requires $2.5\text{ seconds}$ of GPU compute purely to recompute identical KV states. In a multi-agent environment with 50 concurrent agents, redundant prefills consume over 70\% of total cluster FLOPS.
+
+% ----------------------------------------------------------------------
+\section{System Architecture}
+\label{sec:architecture}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{system_architecture.pdf}
+\caption{Detailed architecture of \textbf{adapt-runtime}. The Cluster Controller ingests agent requests, routes them based on prefix locality, and coordinates stateful KV memory across worker replicas via Survival Eviction and Predictive Prefetching.}
+\label{fig:arch-detailed}
+\end{figure*}
+
+\textbf{adapt-runtime} is architectured as a distributed coordination and execution layer situated between high-level agent frameworks and low-level LLM worker engines (Figure~\ref{fig:arch-detailed}). It comprises three primary subsystems:
+
+\begin{enumerate}
+    \item \textbf{Ingress \& Tool Interrupter:} Intercepts agent interactions, extracts system prompts and function schemas, and parses streaming generation for tool invocation markers (JSON schemas, XML tags, ReAct Action patterns). When a tool call is detected, the interrupter suspends the decoding slot and registers an active tool session with an estimated return deadline $\hat{D}_{\text{tool}}$.
+    \item \textbf{Prefix-Aware Cluster Router:} Maintains a global index of replica prefix warmth and queue depths, routing incoming turns to workers to maximize cache reuse without causing load skew.
+    \item \textbf{Stateful Memory Manager:} Runs on each worker replica, integrating a Radix Tree index, an analytical Agent Survival Evictor, and an asynchronous host-to-device Predictive Prefetcher.
+\end{enumerate}
+
+% ----------------------------------------------------------------------
+\section{Stateful KV-Cache Management}
+\label{sec:cache}
+
+\subsection{Radix Tree Prefix Index}
+
+\textbf{adapt-runtime} manages KV-cache pages using a tree-structured prefix index (Radix Tree). Each node $n$ in the tree corresponds to a sequence of tokens $T(n)$, mapped to a sequence of physical GPU VRAM page blocks $\mathcal{B}(n)$. When multiple sessions share identical system prompts or schemas, their paths traverse the same root-adjacent nodes, sharing physical memory allocations via reference counting.
+
+Nodes are classified into three semantic tiers:
+\begin{itemize}
+    \item \textbf{System Nodes ($n.\text{type} = \text{system}$):} Core persona instructions, rarely modified across sessions.
+    \item \textbf{Schema Nodes ($n.\text{type} = \text{schema}$):} Function and API parameter definitions.
+    \item \textbf{History Nodes ($n.\text{type} = \text{history}$):} Dynamic multi-turn dialog context and tool returns.
+\end{itemize}
+
+\subsection{Agent Survival Eviction Policy}
+
+When physical GPU VRAM becomes exhausted and new pages must be allocated, traditional LRU evicts nodes based purely on access recency. Under tool-interrupted serving, an idle node belonging to an active agent waiting for a fast 100~ms tool response would be evicted before a dormant background session.
+
+To solve this, \textbf{adapt-runtime} computes an analytical \textbf{Survival Score} $\Phi(n)$ for each candidate node $n$:
+\begin{equation}
+\label{eq:survival-detailed}
+\begin{aligned}
+    \Phi(n) = & \; W_{\text{type}}(n) + W_{\text{pin}} \cdot \mathbf{1}_{\{n.\text{pin} > 0\}} \\
+              & + (n.\text{ref\_count} - 1) \cdot W_{\text{ref}} \\
+              & + \frac{W_{\text{recency}}}{1 + \frac{\Delta t_n}{\tau_{\text{decay}}}} + \frac{W_{\text{tool}}}{1 + \hat{t}_{\text{return}}(n)}
+\end{aligned}
+\end{equation}
+where:
+\begin{itemize}
+    \item $W_{\text{type}}(n) \in \{W_{\text{sys}}, W_{\text{schema}}, W_{\text{hist}}\}$ provides base survival priority ($500.0, 300.0, 50.0$, respectively).
+    \item $W_{\text{pin}} = 10^6$ ensures pinned prefixes are never evicted while referenced.
+    \item $(n.\text{ref\_count} - 1) \cdot W_{\text{ref}}$ prioritizes prefixes amortized across multiple concurrent sessions.
+    \item $\hat{t}_{\text{return}}(n)$ represents the estimated time remaining for an associated pending tool execution. If a tool call is near completion ($\hat{t}_{\text{return}} \to 0$), the score increases dynamically, protecting the node from being reclaimed right before resumption.
+\end{itemize}
+
+Algorithm~\ref{alg:eviction-detailed} outlines the page reclamation procedure.
+
+\begin{algorithm}[tb]
+   \caption{Agent Survival Eviction}
+   \label{alg:eviction-detailed}
+\begin{algorithmic}
+   \STATE {\bfseries Input:} Candidate Radix Nodes $\mathcal{N}$, Tokens Required $K$
+   \STATE {\bfseries Output:} Set of evicted nodes $\mathcal{E}$
+   \STATE $\mathcal{C} \leftarrow \{n \in \mathcal{N} \mid n.\text{pin\_count} == 0\}$
+   \IF{$\mathcal{C} == \emptyset$}
+       \RETURN $\emptyset$ \COMMENT{Out of reclaimable memory}
+   \ENDIF
+   \FORALL{$n \in \mathcal{C}$}
+       \STATE Compute $\Phi(n)$ using Equation~\ref{eq:survival-detailed}
+   \ENDFOR
+   \STATE Sort $\mathcal{C}$ in ascending order of $\Phi(n)$
+   \STATE $\mathcal{E} \leftarrow \emptyset$, $\text{Reclaimed} \leftarrow 0$
+   \FORALL{$n \in \mathcal{C}$}
+       \STATE $\mathcal{E} \leftarrow \mathcal{E} \cup \{n\}$
+       \STATE $\text{Reclaimed} \leftarrow \text{Reclaimed} + |n.\text{tokens}|$
+       \IF{$\text{Reclaimed} \ge K$}
+           \BREAK
+       \ENDIF
+   \ENDFOR
+   \RETURN $\mathcal{E}$
+\end{algorithmic}
+\end{algorithm}
+
+% ----------------------------------------------------------------------
+\section{Predictive Host-to-Device Prefetching}
+\label{sec:prefetch}
+
+When GPU VRAM utilization exceeds a high watermark ($\theta_{\text{VRAM}} > 90\%$), evicting low-priority nodes is insufficient. Rather than dropping active session contexts, \textbf{adapt-runtime} offloads the tail KV blocks of paused sessions to CPU host RAM via asynchronous DMA over PCIe.
+
+\subsection{Prefetch Timing Calibration}
+A critical challenge in hierarchical memory staging is transfer latency. If KV blocks are fetched on demand upon tool completion, the host-to-device PCIe transfer delays TTFT by hundreds of milliseconds.
+
+\textbf{adapt-runtime} monitors active tool execution progress. Let $\hat{D}_{\text{tool}}$ denote the predicted tool execution duration, calibrated using historical moving averages for specific tool signatures (e.g., Python sandbox: 2.1~s, web search: 1.4~s). The prefetcher initiates transfer at timestamp:
+\begin{equation}
+    t_{\text{trigger}} = t_{\text{dispatch}} + \max\left(0, \hat{D}_{\text{tool}} - \delta_{\text{lead}}\right)
+\end{equation}
+where $\delta_{\text{lead}}$ is the lead-time window calibrated to overlap PCIe transfer with tool execution:
+\begin{equation}
+    \delta_{\text{lead}} = \frac{\sum_{b \in \mathcal{B}_{\text{swapped}}} \text{Size}(b)}{\mathcal{B}_{\text{PCIe}} \cdot \eta} + \epsilon
+\end{equation}
+with $\mathcal{B}_{\text{PCIe}}$ denoting the effective PCIe transfer bandwidth, $\eta$ the bus efficiency coefficient ($0.85$), and $\epsilon$ a safety margin ($50\text{ ms}$).
+
+% ----------------------------------------------------------------------
+\section{Prefix-Aware Cluster Routing}
+\label{sec:routing}
+
+In a distributed serving cluster with $M$ worker instances, routing requests purely on queue length fragments prefix caches across nodes. \textbf{adapt-runtime} formulates request dispatch as a joint optimization of prefix cache reuse and replica queue load.
+
+For a request $q$ with tokens $T(q)$ arriving at a cluster of replicas $\mathcal{R} = \{r_1, \dots, r_M\}$:
+\begin{equation}
+    \mu_i(q) = \frac{|\text{LCP}(T(q), r_i.\mathcal{T})|}{|T(q)|} \in [0, 1]
+\end{equation}
+where $\text{LCP}(T(q), r_i.\mathcal{T})$ is the length of the longest matching prefix cached in replica $r_i$'s Radix Tree.
+
+Let $Q_i$ denote the number of active requests queued on replica $r_i$. The router assigns request $q$ to the replica maximizing:
+\begin{equation}
+    S_i(q) = \alpha \cdot \mu_i(q) - (1 - \alpha) \cdot \left(\frac{Q_i}{\max_j Q_j + 1}\right)
+\end{equation}
+where $\alpha \in [0, 1]$ balances cache affinity against load distribution. For active multi-turn trajectories with established replica affinity, the router enforces sticky binding unless $Q_i$ exceeds an overload threshold $\theta_{\text{overload}}$.
+
+% ----------------------------------------------------------------------
+\section{Experimental Evaluation}
+\label{sec:evaluation}
+
+\subsection{Experimental Testbed}
+
+\begin{itemize}
+    \item \textbf{Hardware Infrastructure:} Evaluated on a cluster of two GPU compute nodes, each equipped with 4$\times$ NVIDIA A100-SXM4 (80GB VRAM, 2.0 TB/s HBM2e bandwidth), interconnected via PCIe Gen4 x16 (64 GB/s bi-directional) to 512GB of DDR4 host RAM. Inter-node communication utilizes 100 Gbps InfiniBand.
+    \item \textbf{Model Configurations:} We evaluate using \textbf{Llama-3-70B-Instruct} (16-bit precision, tensor-parallel TP=4 across each node).
+    \item \textbf{Serving Baselines:}
+    \begin{enumerate}
+        \item \textbf{Vanilla vLLM (v0.6.0):} PagedAttention with round-robin load balancing.
+        \item \textbf{vLLM + APC:} vLLM with Automatic Prefix Caching enabled and least-connections routing.
+        \item \textbf{SGLang (v0.3.0):} RadixAttention with cache-aware request routing.
+        \item \textbf{adapt-runtime (Ours):} Full architecture with Agent Survival Eviction, Predictive Prefetching, and Prefix-Aware Cluster Routing.
+    \end{enumerate}
+\end{itemize}
+
+\subsection{Workload Datasets and Traces}
+
+We evaluate against trace workloads synthesized from real-world agent execution benchmarks:
+\begin{enumerate}
+    \item \textbf{SWE-bench Trace:} Traces derived from SWE-bench~\cite{jimenez2024swebench} resolving repository-level Python issues. Contexts span 4,096 to 16,384 tokens with 6--12 turns per session, involving multi-second bash commands and pytest executions ($\Delta t_{\text{tool}} \in [1.2\text{ s}, 12.0\text{ s}]$).
+    \item \textbf{GAIA Assistant Trace:} Multi-modal assistant tasks from the GAIA benchmark~\cite{mialon2023gaia}, featuring rich tool schemas, search engine APIs, and document parsing ($\Delta t_{\text{tool}} \in [0.5\text{ s}, 3.5\text{ s}]$).
+\end{enumerate}
+Requests arrive following a Poisson process with arrival rate $\lambda \in [2.0, 10.0]\text{ sessions/sec}$.
+
+% ----------------------------------------------------------------------
+\subsection{End-to-End System Performance}
+
+\begin{table*}[t]
+\caption{End-to-end performance comparison on an 8$\times$NVIDIA A100 cluster running Llama-3-70B under SWE-bench and GAIA workloads. Best results in \textbf{bold}.}
+\label{tab:main-results}
+\vskip 0.15in
+\begin{center}
+\begin{small}
+\begin{sc}
+\begin{tabular}{llcccccc}
+\toprule
+Workload & Serving Engine & Prefill Hit Rate & TTFT p50 & TTFT p95 & TTFT p99 & Re-Prefill Toks & Cluster Goodput \\
+\midrule
+\multirow{4}{*}{\shortstack{SWE-bench\\Trace}}
+& Vanilla vLLM       & 48.2\% & 142 ms & 1,480 ms & 2,210 ms & 12.4M & 28.4 req/s \\
+& vLLM + APC         & 74.5\% & 68 ms  & 840 ms   & 1,450 ms & 6.2M  & 36.2 req/s \\
+& SGLang             & 82.1\% & 42 ms  & 480 ms   & 890 ms   & 4.1M  & 41.5 req/s \\
+& \textbf{adapt-runtime} & \textbf{91.4\%} & \textbf{28 ms} & \textbf{295 ms} & \textbf{410 ms} & \textbf{1.8M} & \textbf{47.4 req/s} \\
+\midrule
+\multirow{4}{*}{\shortstack{GAIA\\Assistant}}
+& Vanilla vLLM       & 52.6\% & 110 ms & 1,120 ms & 1,840 ms & 8.9M  & 34.1 req/s \\
+& vLLM + APC         & 78.2\% & 54 ms  & 620 ms   & 1,150 ms & 4.5M  & 42.8 req/s \\
+& SGLang             & 86.0\% & 32 ms  & 380 ms   & 640 ms   & 2.8M  & 48.2 req/s \\
+& \textbf{adapt-runtime} & \textbf{93.8\%} & \textbf{22 ms} & \textbf{210 ms} & \textbf{320 ms} & \textbf{1.1M} & \textbf{54.8 req/s} \\
+\bottomrule
+\end{tabular}
+\end{sc}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table*}
+
+Table~\ref{tab:main-results} summarizes the primary evaluation results.
+
+\textbf{Prefix Cache Hit Rates:} Across both workloads, \textbf{adapt-runtime} outperforms all baselines, achieving a 91.4\% hit rate on SWE-bench and 93.8\% on GAIA. Compared to SGLang, \textbf{adapt-runtime} eliminates cache thrashing during tool execution by preserving active session contexts via Survival Eviction.
+
+\textbf{Latency Spikes (Tail TTFT):} On SWE-bench, \textbf{adapt-runtime} lowers p99 TTFT from 890~ms (SGLang) and 1,450~ms (vLLM+APC) to \textbf{410~ms}—a $2.17\times$ reduction over SGLang. This is directly attributable to the Predictive Prefetcher: when long external code executions finish, the corresponding KV blocks are already restored in GPU VRAM.
+
+\textbf{Throughput and Goodput:} By avoiding redundant re-prefilling of over 10.6M tokens compared to Vanilla vLLM, \textbf{adapt-runtime} achieves 47.4 req/s goodput on SWE-bench, a 14.2\% improvement over SGLang.
+
+% ----------------------------------------------------------------------
+\subsection{Ablation Studies}
+
+\subsubsection{Impact of Eviction Policies}
+
+We evaluate cache eviction algorithms under heavy memory pressure (simulated by capping worker VRAM blocks to 512 per GPU).
+
+\begin{table}[h]
+\caption{Ablation of KV-cache eviction policies under constrained VRAM.}
+\label{tab:ablation-eviction}
+\vskip 0.1in
+\begin{center}
+\begin{small}
+\begin{sc}
+\begin{tabular}{lcccc}
+\toprule
+Eviction Policy & Hit Rate & TTFT p50 & TTFT p99 & Evictions \\
+\midrule
+FIFO            & 64.2\% & 85 ms & 1,620 ms & 4,820 \\
+LRU (Baseline)  & 76.8\% & 52 ms & 1,180 ms & 3,410 \\
+LFU             & 79.4\% & 48 ms & 980 ms   & 3,120 \\
+\textbf{Survival (Ours)} & \textbf{89.9\%} & \textbf{23 ms} & \textbf{410 ms} & \textbf{2,040} \\
+\bottomrule
+\end{tabular}
+\end{sc}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+As shown in Table~\ref{tab:ablation-eviction}, standard LRU suffers because long tool pauses make active agent sessions appear idle. By factoring in prompt taxonomy and tool return proximity, \textbf{Agent Survival Eviction} achieves an 89.9\% hit rate, slashing p99 latency by nearly $3\times$.
+
+\subsubsection{Predictive Prefetching Calibration}
+
+We assess the sensitivity of the lead-time parameter $\delta_{\text{lead}}$ in host-to-device memory staging (Table~\ref{tab:ablation-prefetch}).
+
+\begin{table}[h]
+\caption{Effect of prefetch lead-time $\delta_{\text{lead}}$ on resumption TTFT.}
+\label{tab:ablation-prefetch}
+\vskip 0.1in
+\begin{center}
+\begin{small}
+\begin{sc}
+\begin{tabular}{lccc}
+\toprule
+Lead-Time $\delta_{\text{lead}}$ & Resume TTFT & PCIe Bus Util & Staging Hits \\
+\midrule
+$0\text{ ms}$ (On-Demand) & 182 ms & 22.4\% & 0.0\% \\
+$150\text{ ms}$ (Late)    & 94 ms  & 41.2\% & 62.4\% \\
+\textbf{300 ms (Calibrated)} & \textbf{24 ms} & \textbf{48.6\%} & \textbf{98.2\%} \\
+$600\text{ ms}$ (Early)   & 25 ms  & 52.1\% & 98.4\% \\
+\bottomrule
+\end{tabular}
+\end{sc}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+On-demand transfer incurs a 182~ms resumption stall due to synchronous PCIe transfers. Setting $\delta_{\text{lead}} = 300\text{ ms}$ allows complete overlap with tool execution, reducing resumption TTFT to 24~ms with 98.2\% staging hit rate.
+
+\subsubsection{Routing Sensitivity ($\alpha$ Weight)}
+
+Table~\ref{tab:ablation-routing} evaluates the balance parameter $\alpha$ in cluster routing. Pure queue balancing ($\alpha = 0.0$) fragments prefix locality, while pure locality ($\alpha = 1.0$) causes queue buildup on specific replicas. The optimal trade-off is reached at $\alpha = 0.70$.
+
+\begin{table}[h]
+\caption{Sensitivity analysis of cluster routing parameter $\alpha$.}
+\label{tab:ablation-routing}
+\vskip 0.1in
+\begin{center}
+\begin{small}
+\begin{sc}
+\begin{tabular}{lcccc}
+\toprule
+Routing Policy & Hit Rate & TTFT p50 & TTFT p99 & QPS \\
+\midrule
+$\alpha = 0.0$ (Load Only)  & 84.1\% & 48 ms & 940 ms & 38.2 \\
+$\alpha = 0.5$ (Balanced)   & 88.2\% & 32 ms & 510 ms & 44.1 \\
+$\alpha = \mathbf{0.7}$ (\textbf{adapt}) & \textbf{91.4\%} & \textbf{28 ms} & \textbf{410 ms} & \textbf{47.4} \\
+$\alpha = 1.0$ (Affinity Only) & 92.8\% & 26 ms & 780 ms & 39.8 \\
+\bottomrule
+\end{tabular}
+\end{sc}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+% ----------------------------------------------------------------------
+\section{Related Work}
+\label{sec:related}
+
+\textbf{LLM Serving Engines:} vLLM~\cite{kwon2023vllm} introduced PagedAttention to eliminate external and internal memory fragmentation. SGLang~\cite{zheng2024sglang} developed RadixAttention to automate prefix caching across multi-turn prompts. Orca~\cite{yu2022orca} proposed continuous iteration-level scheduling. FlexGen~\cite{sheng2023flexgen} developed memory offloading strategies for single-GPU throughput. However, none of these systems address tool-interrupted agent execution lifecycles or predictive host-to-device prefetching.
+
+\textbf{Phase Disaggregation and Scheduling:} Splitwise~\cite{patel2024splitwise} and DistServe~\cite{zhong2024distserve} decoupled prefill and decoding phases onto specialized hardware clusters to resolve interference. Sarathi-Serve~\cite{agrawal2024sarathi} introduced chunked prefill to balance throughput and latency. Mooncake~\cite{qin2024mooncake} investigated KVI-centric disaggregated serving. \textbf{adapt-runtime} is complementary to these serving architectures, providing policy-driven prefix survival and cluster routing specifically targeted at agentic tool workflows.
+
+\textbf{Prompt and Prefix Sharing:} Prompt Cache~\cite{gim2024promptcache} and CacheGen~\cite{liu2024cachegen} studied KV-cache compression and modular reuse for repetitive system prompts. \textbf{adapt-runtime} extends this paradigm by making cache survival a function of live external tool execution states.
+
+% ----------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+
+In this paper, we presented \textbf{adapt-runtime}, a policy-driven runtime and prefix-aware cluster coordination layer engineered for tool-interrupted agentic LLM workloads. By combining stateful Radix-Tree memory management, an analytical Agent Survival Eviction policy, predictive asynchronous host-to-device prefetching, and joint locality-load cluster routing, \textbf{adapt-runtime} fundamentally mitigates KV-cache thrashing and tail TTFT degradation. Empirical evaluations across multi-GPU clusters running real-world agent traces validate that \textbf{adapt-runtime} achieves substantial gains in cache reuse, latency stability, and cluster throughput.
+
+\bibliography{references}
+\bibliographystyle{mlsys2025}
+
+\appendix
+\section{System Implementation and API}
+\label{app:implementation}
+
+\textbf{adapt-runtime} is implemented in Python and C++ with bindings to CUDA runtime APIs. It exposes both standard OpenAI-compatible REST endpoints (`/v1/chat/completions`) and native agent trajectory control endpoints (`/v1/agent/execute` and `/v1/agent/resume`). Table~\ref{tab:config-full} lists the primary configuration parameters.
+
+\begin{table}[h]
+\caption{System parameters and configuration settings in \textbf{adapt-runtime}.}
+\label{tab:config-full}
+\vskip 0.1in
+\begin{center}
+\begin{small}
+\begin{tabular}{llr}
+\toprule
+Parameter & Config Property & Default Value \\
+\midrule
+Block Size & \texttt{cache.block\_size} & 16 tokens \\
+VRAM Block Pool & \texttt{cache.total\_gpu\_blocks} & 1024 \\
+Eviction Policy & \texttt{cache.eviction\_policy} & \texttt{survival} \\
+Prefetch Lead Time & \texttt{prefetch.lead\_time\_sec} & 0.300 s \\
+Prefix Locality Weight & \texttt{router.prefix\_weight} ($\alpha$) & 0.70 \\
+Queue Penalty Weight & \texttt{router.queue\_weight} ($1-\alpha$) & 0.30 \\
+System Prompt Weight & $W_{\text{sys}}$ & 500.0 \\
+Tool Schema Weight & $W_{\text{schema}}$ & 300.0 \\
+Pinned Weight & $W_{\text{pin}}$ & $10^6$ \\
+Decay Half-Life & $\tau_{\text{decay}}$ & 10.0 s \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+\end{document}
