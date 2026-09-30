@@ -5,7 +5,7 @@ Benchmark harness for side-by-side evaluation of adapt-runtime vs baseline LLM s
 import asyncio
 import time
 import numpy as np
-from typing import Any, Optional
+from typing import Any, Optional, Callable
 import logging
 
 from adapt_runtime.config import RuntimeConfig
@@ -13,6 +13,7 @@ from adapt_runtime.execution.engine import AdaptExecutionEngine
 from adapt_runtime.execution.session import PriorityClass
 from adapt_runtime.simulator.trace_generator import AgentTraceSimulator, SyntheticSessionTrace
 from adapt_runtime.telemetry.reporter import ConsoleReporter
+from adapt_runtime.backends.base import BaseBackendAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -23,9 +24,14 @@ class BenchmarkHarness:
     adapt-runtime (prefix-aware) vs standard baseline serving configurations.
     """
 
-    def __init__(self, num_replicas: int = 2) -> None:
+    def __init__(
+        self,
+        num_replicas: int = 2,
+        backend_factory: Optional[Callable[[str], BaseBackendAdapter]] = None,
+    ) -> None:
         self.num_replicas: int = num_replicas
         self.simulator: AgentTraceSimulator = AgentTraceSimulator()
+        self.backend_factory = backend_factory
 
     async def run_benchmark(
         self,
@@ -52,7 +58,11 @@ class BenchmarkHarness:
             router={"policy": "weighted_locality"},
             cache={"eviction_policy": "survival", "enable_prefetching": True}
         )
-        adapt_engine = AdaptExecutionEngine(config=adapt_cfg)
+        adapt_backends = (
+            {f"worker_{i}": self.backend_factory(f"worker_{i}") for i in range(self.num_replicas)}
+            if self.backend_factory else None
+        )
+        adapt_engine = AdaptExecutionEngine(config=adapt_cfg, backend_adapters=adapt_backends)
         adapt_metrics = await self._execute_trace_batch(adapt_engine, traces, concurrency=concurrency)
 
         # 2. Run Baseline (LRU Eviction + Random Routing + No Prefetching)
@@ -62,7 +72,11 @@ class BenchmarkHarness:
             router={"policy": "weighted_locality", "prefix_weight": 0.0, "queue_weight": 1.0},
             cache={"eviction_policy": "lru", "enable_prefetching": False}
         )
-        baseline_engine = AdaptExecutionEngine(config=baseline_cfg)
+        baseline_backends = (
+            {f"worker_{i}": self.backend_factory(f"worker_{i}") for i in range(self.num_replicas)}
+            if self.backend_factory else None
+        )
+        baseline_engine = AdaptExecutionEngine(config=baseline_cfg, backend_adapters=baseline_backends)
         baseline_metrics = await self._execute_trace_batch(baseline_engine, traces, concurrency=concurrency)
 
         # Calculate speedup improvements

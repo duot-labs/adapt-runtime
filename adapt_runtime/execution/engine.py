@@ -78,6 +78,14 @@ class AdaptExecutionEngine:
                     port=8000 + i,
                     total_gpu_blocks=self.config.cache.total_gpu_blocks
                 )
+        else:
+            for i, r_id in enumerate(self.backends.keys()):
+                self.router.add_replica(
+                    replica_id=r_id,
+                    host="127.0.0.1",
+                    port=8000 + i,
+                    total_gpu_blocks=self.config.cache.total_gpu_blocks
+                )
 
     def _init_routing_policy(self, name: str) -> RoutingPolicy:
         if name == "prefix_locality":

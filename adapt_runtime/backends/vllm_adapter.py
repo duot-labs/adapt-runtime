@@ -2,11 +2,14 @@
 Integration adapter for vLLM serving engine instances with prefix cache awareness.
 """
 
+import logging
 from typing import Any, Optional
 import time
 import requests
 
 from adapt_runtime.backends.base import BaseBackendAdapter
+
+logger = logging.getLogger(__name__)
 
 
 class vLLMBackendAdapter(BaseBackendAdapter):
@@ -19,10 +22,12 @@ class vLLMBackendAdapter(BaseBackendAdapter):
         self,
         replica_id: str = "vllm_replica_0",
         endpoint_url: str = "http://localhost:8000/v1/completions",
+        model_name: str = "Qwen/Qwen2.5-7B-Instruct",
         api_key: Optional[str] = None
     ) -> None:
         self.replica_id: str = replica_id
         self.endpoint_url: str = endpoint_url
+        self.model_name: str = model_name
         self.api_key: Optional[str] = api_key
         
         self.total_requests: int = 0
@@ -39,6 +44,7 @@ class vLLMBackendAdapter(BaseBackendAdapter):
         
         # Prepare request payload for vLLM completion API
         payload = {
+            "model": self.model_name,
             "prompt": tokens,
             "max_tokens": max_new_tokens,
             "temperature": 0.7,
@@ -52,7 +58,7 @@ class vLLMBackendAdapter(BaseBackendAdapter):
 
         try:
             # Synchronous or async HTTP call to vLLM endpoint
-            resp = requests.post(self.endpoint_url, json=payload, headers=headers, timeout=30.0)
+            resp = requests.post(self.endpoint_url, json=payload, headers=headers, timeout=60.0)
             resp.raise_for_status()
             data = resp.json()
 
@@ -76,6 +82,7 @@ class vLLMBackendAdapter(BaseBackendAdapter):
                 "prefill_hit_ratio": round(hit_ratio, 4),
             }
         except Exception as e:
+            logger.warning(f"vLLM request to {self.endpoint_url} failed ({e}), falling back to mock output.")
             # Fallback stub output if vLLM instance is unreachable
             gen_text = f"[vLLM Adapter Mock Output for '{session_id}']: Processed {len(tokens)} tokens."
             return {
