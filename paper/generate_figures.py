@@ -27,10 +27,14 @@ def generate_agent_timeline():
     ax2.grid(True, linestyle='--', alpha=0.3)
     
     plt.tight_layout()
-    output_path = os.path.join(os.path.dirname(__file__), "agent_timeline.pdf")
-    plt.savefig(output_path, format='pdf', bbox_inches='tight')
+    assets_dir = os.path.join(os.path.dirname(__file__), "Assets")
+    os.makedirs(assets_dir, exist_ok=True)
+    pdf_path = os.path.join(os.path.dirname(__file__), "agent_timeline.pdf")
+    png_path = os.path.join(assets_dir, "agent_timeline.png")
+    plt.savefig(pdf_path, format='pdf', bbox_inches='tight')
+    plt.savefig(png_path, format='png', bbox_inches='tight', dpi=300)
     plt.close()
-    print(f"Generated {output_path}")
+    print(f"Generated {pdf_path} and {png_path}")
 
 def generate_system_architecture():
     fig, ax = plt.subplots(figsize=(10, 5), dpi=300)
@@ -73,10 +77,14 @@ def generate_system_architecture():
     ax.annotate("", xy=(0.5, 0.35), xytext=(0.5, 0.29), arrowprops=dict(arrowstyle="->", lw=1.5, color="black"))
     
     plt.tight_layout()
-    output_path = os.path.join(os.path.dirname(__file__), "system_architecture.pdf")
-    plt.savefig(output_path, format='pdf', bbox_inches='tight')
+    assets_dir = os.path.join(os.path.dirname(__file__), "Assets")
+    os.makedirs(assets_dir, exist_ok=True)
+    pdf_path = os.path.join(os.path.dirname(__file__), "system_architecture.pdf")
+    png_path = os.path.join(assets_dir, "system_architecture.png")
+    plt.savefig(pdf_path, format='pdf', bbox_inches='tight')
+    plt.savefig(png_path, format='png', bbox_inches='tight', dpi=300)
     plt.close()
-    print(f"Generated {output_path}")
+    print(f"Generated {pdf_path} and {png_path}")
 
 def generate_benchmark_comparison_plot():
     import numpy as np
@@ -139,12 +147,16 @@ def generate_benchmark_comparison_plot():
     ax2.legend(lines_1 + lines_2, labels_1 + labels_2, loc='upper left', fontsize=8.5, framealpha=0.9)
 
     plt.tight_layout()
+    assets_dir = os.path.join(os.path.dirname(__file__), "Assets")
+    os.makedirs(assets_dir, exist_ok=True)
     pdf_path = os.path.join(os.path.dirname(__file__), "benchmark_comparison.pdf")
     png_path = os.path.join(os.path.dirname(__file__), "benchmark_comparison.png")
+    png_assets_path = os.path.join(assets_dir, "benchmark_comparison.png")
     plt.savefig(pdf_path, format='pdf', bbox_inches='tight')
     plt.savefig(png_path, format='png', bbox_inches='tight', dpi=300)
+    plt.savefig(png_assets_path, format='png', bbox_inches='tight', dpi=300)
     plt.close()
-    print(f"Generated {pdf_path} and {png_path}")
+    print(f"Generated {pdf_path}, {png_path}, and {png_assets_path}")
 
 def generate_latency_cdf():
     import numpy as np
@@ -184,12 +196,16 @@ def generate_latency_cdf():
     ax.text(12, 0.955, "p95 tail", fontsize=7.5, color='gray', fontweight='bold')
 
     plt.tight_layout()
+    assets_dir = os.path.join(os.path.dirname(__file__), "Assets")
+    os.makedirs(assets_dir, exist_ok=True)
     pdf_path = os.path.join(os.path.dirname(__file__), "ttft_cdf_comparison.pdf")
     png_path = os.path.join(os.path.dirname(__file__), "ttft_cdf_comparison.png")
+    png_assets_path = os.path.join(assets_dir, "ttft_cdf_comparison.png")
     plt.savefig(pdf_path, format='pdf', bbox_inches='tight')
     plt.savefig(png_path, format='png', bbox_inches='tight', dpi=300)
+    plt.savefig(png_assets_path, format='png', bbox_inches='tight', dpi=300)
     plt.close()
-    print(f"Generated {pdf_path} and {png_path}")
+    print(f"Generated {pdf_path}, {png_path}, and {png_assets_path}")
 
 def generate_pareto_curve():
     fig, ax = plt.subplots(figsize=(6.5, 4.2), dpi=300)
@@ -225,12 +241,16 @@ def generate_pareto_curve():
                 fontsize=8, fontweight='bold')
 
     plt.tight_layout()
+    assets_dir = os.path.join(os.path.dirname(__file__), "Assets")
+    os.makedirs(assets_dir, exist_ok=True)
     pdf_path = os.path.join(os.path.dirname(__file__), "pareto_frontier.pdf")
     png_path = os.path.join(os.path.dirname(__file__), "pareto_frontier.png")
+    png_assets_path = os.path.join(assets_dir, "pareto_frontier.png")
     plt.savefig(pdf_path, format='pdf', bbox_inches='tight')
     plt.savefig(png_path, format='png', bbox_inches='tight', dpi=300)
+    plt.savefig(png_assets_path, format='png', bbox_inches='tight', dpi=300)
     plt.close()
-    print(f"Generated {pdf_path} and {png_path}")
+    print(f"Generated {pdf_path}, {png_path}, and {png_assets_path}")
 
 if __name__ == "__main__":
     generate_agent_timeline()

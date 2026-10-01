@@ -59,7 +59,7 @@ While modern inference serving systems such as vLLM~\cite{kwon2023vllm}, SGLang~
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{agent_timeline.pdf}
+\includegraphics[width=\columnwidth]{Assets/agent_timeline.png}
 \caption{The tool-pause lifecycle in multi-turn agentic workloads. Traditional LRU evicts the KV-cache of paused sessions, inducing costly re-prefill penalties upon tool return. \textbf{adapt-runtime} maintains prefix survival and predictively prefetches swapped blocks.}
 \label{fig:timeline}
 \end{figure}
@@ -135,7 +135,7 @@ For a 70B parameter model with a prefill throughput of 4,000 tokens/sec on an A1
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.92\textwidth]{system_architecture.pdf}
+\includegraphics[width=0.92\textwidth]{Assets/system_architecture.png}
 \caption{Detailed architecture of \textbf{adapt-runtime}. The Cluster Controller ingests agent requests, routes them based on prefix locality, and coordinates stateful KV memory across worker replicas via Survival Eviction and Predictive Prefetching.}
 \label{fig:arch-detailed}
 \end{figure*}
@@ -323,7 +323,7 @@ Table~\ref{tab:main-results} summarizes the primary evaluation results.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{benchmark_comparison.pdf}
+\includegraphics[width=\columnwidth]{Assets/benchmark_comparison.png}
 \caption{Comparative serving performance under multi-turn agentic workloads: (a) Time-To-First-Token (TTFT) latency quantiles, and (b) KV-cache prefill hit rates alongside sustained cluster goodput.}
 \label{fig:benchmark-comparison}
 \end{figure}
@@ -332,14 +332,14 @@ Table~\ref{tab:main-results} summarizes the primary evaluation results.
 \centering
 \begin{minipage}[b]{0.49\textwidth}
   \centering
-  \includegraphics[width=\textwidth]{ttft_cdf_comparison.pdf}
+  \includegraphics[width=\textwidth]{Assets/ttft_cdf_comparison.png}
   \caption{Empirical Cumulative Distribution Function (CDF) of TTFT latency under SWE-bench traces. \textbf{adapt-runtime} eliminates the long tail caused by cold re-prefilling during tool pauses.}
   \label{fig:ttft-cdf}
 \end{minipage}
 \hfill
 \begin{minipage}[b]{0.49\textwidth}
   \centering
-  \includegraphics[width=\textwidth]{pareto_frontier.pdf}
+  \includegraphics[width=\textwidth]{Assets/pareto_frontier.png}
   \caption{Throughput vs. p95 TTFT latency Pareto frontier under varying concurrency levels. \textbf{adapt-runtime} shifts the Pareto frontier outward, achieving up to $1.73\times$ lower tail latency at equivalent cluster goodput.}
   \label{fig:pareto-frontier}
 \end{minipage}
