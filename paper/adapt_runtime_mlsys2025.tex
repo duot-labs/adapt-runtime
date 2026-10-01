@@ -53,9 +53,9 @@ Modern agentic Large Language Model (LLM) workloads execute multi-round reasonin
 \section{Introduction}
 \label{sec:intro}
 
-The deployment of Large Language Models (LLMs) has witnessed a structural shift from single-turn request-response generation toward autonomous, multi-turn agentic architectures~\cite{yao2023react,schick2023toolformer}. In agentic frameworks such as LangChain, AutoGen, and CrewAI, models interact with external environments across extended reasoning trajectories, invoking web search APIs, SQL query engines, and code interpreter sandboxes~\cite{jimenez2024swebench,mialon2023gaia}.
+The deployment of Large Language Models (LLMs) has witnessed a structural shift from single-turn request-response generation toward autonomous, multi-turn agentic architectures~\cite{yao2023react,schick2023toolformer}. In agentic frameworks such as LangChain~\cite{chase2022langchain}, AutoGen~\cite{wang2023autogen}, and CrewAI~\cite{wu2023crewai}, models interact with external environments across extended reasoning trajectories, invoking web search APIs, SQL query engines, and code interpreter sandboxes~\cite{jimenez2024swebench,mialon2023gaia}.
 
-While modern inference serving systems such as vLLM~\cite{kwon2023vllm}, SGLang~\cite{zheng2024sglang}, Orca~\cite{yu2022orca}, and TensorRT-LLM have introduced paged memory management and radix-tree prefix caching, their architectural designs assume that requests proceed through contiguous prefill and decoding phases without interruption. When deployed under agentic workloads, these systems suffer from critical structural bottlenecks:
+While modern inference serving systems such as vLLM~\cite{kwon2023vllm}, SGLang~\cite{zheng2024sglang}, Orca~\cite{yu2022orca}, and TensorRT-LLM~\cite{hernandez2024tensorrt} have introduced paged memory management and radix-tree prefix caching, their architectural designs assume that requests proceed through contiguous prefill and decoding phases without interruption. When deployed under agentic workloads, these systems suffer from critical structural bottlenecks:
 
 \begin{figure}[t]
 \centering
