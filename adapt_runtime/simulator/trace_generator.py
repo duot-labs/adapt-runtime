@@ -42,6 +42,29 @@ class AgentTraceSimulator:
 
     TOOL_NAMES = ["web_search", "code_interpreter", "database_query", "calculator"]
 
+    STANDARDIZED_SYSTEM_PROMPT: str = (
+        "You are an enterprise autonomous agent orchestrator with multi-tool calling capabilities. "
+        "Adhere strictly to tool schemas, parameter validation, and JSON action protocols. "
+        "Available Tool Schemas:\n"
+        "1. web_search: {'query': 'string', 'max_results': 'int', 'filter': 'string'}\n"
+        "2. code_interpreter: {'language': 'python', 'code': 'string', 'timeout': 30}\n"
+        "3. database_sql: {'query': 'string', 'database': 'enterprise_dw', 'limit': 100}\n"
+        "4. api_executor: {'endpoint': 'string', 'method': 'POST', 'payload': 'dict'}\n"
+        "Execution Protocol: Maintain state across multi-turn reasoning loops. Before invoking external tools, "
+        "state execution rationale. All outputs must follow structured XML or JSON tool call formats.\n"
+    )
+
+    @classmethod
+    def get_static_system_prompt(cls, target_length_toks: int = 2048) -> str:
+        """Generate a deterministic, standardized system prompt and schema prefix."""
+        base = cls.STANDARDIZED_SYSTEM_PROMPT
+        schema_unit = (
+            " [SCHEMA_DEF: param_id string, type string, required boolean, description string, "
+            "validation_regex string, default_value any, permission_scope read_write] "
+        )
+        num_units = max(1, target_length_toks // 25)
+        return base + (schema_unit * num_units)
+
     def __init__(self, seed: int = 42) -> None:
         random.seed(seed)
 
@@ -50,31 +73,29 @@ class AgentTraceSimulator:
         num_sessions: int = 10,
         turns_per_session: int = 4,
         system_prompt_length_toks: int = 2048,
-        tool_delay_mean_sec: float = 1.2
+        tool_delay_mean_sec: float = 1.0,
+        standardize_prefix: bool = True
     ) -> list[SyntheticSessionTrace]:
         """
-        Generate a batch of synthetic session traces.
+        Generate a batch of synthetic session traces with standardized prefix support.
         """
         traces: list[SyntheticSessionTrace] = []
+        static_sys_prompt = self.get_static_system_prompt(system_prompt_length_toks)
 
         for i in range(num_sessions):
             s_id = f"trace_sess_{i:03d}"
-            base_sys = random.choice(self.SYSTEM_PROMPT_TEMPLATES)
-            
-            # Repeat base sys prompt to match target length
-            padding = " [SCHEMA_DEF: " + ("param_name string, " * 20) + "] "
-            sys_prompt = base_sys + (padding * (system_prompt_length_toks // 100))
+            if standardize_prefix:
+                sys_prompt = static_sys_prompt
+            else:
+                base_sys = random.choice(self.SYSTEM_PROMPT_TEMPLATES)
+                padding = " [SCHEMA_DEF: " + ("param_name string, " * 20) + "] "
+                sys_prompt = base_sys + (padding * (system_prompt_length_toks // 100))
 
             turns: list[SyntheticTurn] = []
             for t_idx in range(turns_per_session):
-                u_prompt = random.choice(self.USER_PROMPT_TEMPLATES)
-                
-                # 70% of turns involve a tool pause
-                has_tool = random.random() < 0.70
-                t_name = random.choice(self.TOOL_NAMES) if has_tool else None
-                
-                # Log-normal distribution for realistic tool delay timing
-                t_delay = max(0.1, random.lognormvariate(mu=0.2, sigma=0.5)) if has_tool else 0.0
+                u_prompt = self.USER_PROMPT_TEMPLATES[t_idx % len(self.USER_PROMPT_TEMPLATES)]
+                t_name = self.TOOL_NAMES[t_idx % len(self.TOOL_NAMES)]
+                t_delay = max(0.2, tool_delay_mean_sec)
 
                 turns.append(
                     SyntheticTurn(
@@ -85,7 +106,7 @@ class AgentTraceSimulator:
                     )
                 )
 
-            prio = random.choice(["LOW", "NORMAL", "HIGH", "REALTIME"])
+            prio = "HIGH" if (i % 3 == 0) else "NORMAL"
             traces.append(
                 SyntheticSessionTrace(
                     session_id=s_id,

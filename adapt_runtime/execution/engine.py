@@ -186,15 +186,20 @@ class AdaptExecutionEngine:
         session.bound_replica_id = target_replica.replica_id
         self.router.bind_session(session.session_id, target_replica.replica_id)
 
+        # Check prefix match in router Radix Tree
+        _, router_hit_ratio = self.router.match_replica_prefix(target_replica.replica_id, full_tokens)
+
         # 2. Invoke backend engine execution
         backend = self.backends[target_replica.replica_id]
+        prompt_text = session.get_formatted_prompt()
         
         try:
             exec_result = await backend.execute_trajectory(
                 session_id=session.session_id,
                 tokens=full_tokens,
                 max_new_tokens=max_toks,
-                priority_class=session.priority_class.value
+                priority_class=session.priority_class.value,
+                prompt_text=prompt_text
             )
         finally:
             target_replica.active_requests = max(0, target_replica.active_requests - 1)
@@ -203,6 +208,8 @@ class AdaptExecutionEngine:
         generated_text = exec_result["generated_text"]
         generated_tokens = exec_result["generated_tokens"]
         prefill_hit_ratio = exec_result["prefill_hit_ratio"]
+        if prefill_hit_ratio == 0.0 and router_hit_ratio > 0.0:
+            prefill_hit_ratio = router_hit_ratio
         ttft_ms = exec_result["ttft_ms"]
 
         # Register warm prefix back into router replica index

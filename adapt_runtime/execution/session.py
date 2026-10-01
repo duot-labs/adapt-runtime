@@ -92,6 +92,18 @@ class AgentSession:
         self.turns_count += 1
         self.updated_at = time.time()
 
+    def get_formatted_prompt(self) -> str:
+        """Return the formatted conversation history string for text-based backends."""
+        lines = []
+        if self.system_prompt:
+            lines.append(f"<|im_start|>system\n{self.system_prompt}<|im_end|>")
+        for msg in self.history:
+            if msg.get("role") == "system":
+                continue
+            lines.append(f"<|im_start|>{msg['role']}\n{msg['content']}<|im_end|>")
+        lines.append("<|im_start|>assistant\n")
+        return "\n".join(lines)
+
     def __repr__(self) -> str:
         return (
             f"AgentSession(id='{self.session_id}', status={self.status.value}, "

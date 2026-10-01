@@ -38,21 +38,20 @@ class vLLMBackendAdapter(BaseBackendAdapter):
         session_id: str,
         tokens: list[int],
         max_new_tokens: int = 256,
-        priority_class: str = "NORMAL"
+        priority_class: str = "NORMAL",
+        prompt_text: Optional[str] = None,
+        **kwargs: Any
     ) -> dict[str, Any]:
         start_time = time.time()
         
-        # Prepare request payload for vLLM completion API
+        # Prepare request payload for vLLM completion API (prefer real prompt string for tokenizer prefix match)
+        prompt_payload = prompt_text if prompt_text is not None else tokens
         payload = {
             "model": self.model_name,
-            "prompt": tokens,
+            "prompt": prompt_payload,
             "max_tokens": max_new_tokens,
             "temperature": 0.7,
             "stream": False,
-            "extra_body": {
-                "session_id": session_id,
-                "priority_class": priority_class,
-            }
         }
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
 
@@ -78,6 +77,12 @@ class vLLMBackendAdapter(BaseBackendAdapter):
             ) or 0
             hit_ratio = cached_tokens / float(prompt_tokens) if prompt_tokens > 0 else 0.0
 
+            # Fallback: query vLLM Prometheus /metrics endpoint if usage details are omitted in HTTP JSON
+            if hit_ratio == 0.0:
+                vllm_stats = self.query_vllm_metrics()
+                if "prefix_cache_hit_rate" in vllm_stats:
+                    hit_ratio = vllm_stats["prefix_cache_hit_rate"]
+
             self.total_requests += 1
             self.total_generated_tokens += len(gen_tokens)
 
@@ -87,6 +92,7 @@ class vLLMBackendAdapter(BaseBackendAdapter):
                 "ttft_ms": round(ttft_ms, 2),
                 "prefill_hit_ratio": round(hit_ratio, 4),
             }
+
         except Exception as e:
             import traceback
             tb = traceback.format_exc()
@@ -100,6 +106,35 @@ class vLLMBackendAdapter(BaseBackendAdapter):
                 "ttft_ms": 15.0,
                 "prefill_hit_ratio": 0.85,
             }
+
+    def query_vllm_metrics(self) -> dict[str, float]:
+        """Fetch real-time prefix cache metrics directly from vLLM /metrics endpoint."""
+        try:
+            from urllib.parse import urlparse
+            parsed = urlparse(self.endpoint_url)
+            metrics_url = f"{parsed.scheme}://{parsed.netloc}/metrics"
+            resp = requests.get(metrics_url, timeout=2.0)
+            if resp.status_code == 200:
+                metrics = {}
+                for line in resp.text.splitlines():
+                    if line.startswith("#") or not line.strip():
+                        continue
+                    if "prefix_cache_hit_rate" in line:
+                        parts = line.split()
+                        if len(parts) >= 2:
+                            try:
+                                metrics["prefix_cache_hit_rate"] = float(parts[-1])
+                            except ValueError:
+                                pass
+                    elif "num_cached_tokens_total" in line:
+                        try:
+                            metrics["cached_tokens_total"] = float(line.split()[-1])
+                        except ValueError:
+                            pass
+                return metrics
+        except Exception:
+            pass
+        return {}
 
     def on_tool_pause(self, session_id: str, est_duration_sec: float) -> None:
         pass

@@ -10,7 +10,7 @@ import logging
 
 from adapt_runtime.config import RuntimeConfig
 from adapt_runtime.execution.engine import AdaptExecutionEngine
-from adapt_runtime.execution.session import PriorityClass
+from adapt_runtime.execution.session import PriorityClass, SessionStatus
 from adapt_runtime.simulator.trace_generator import AgentTraceSimulator, SyntheticSessionTrace
 from adapt_runtime.telemetry.reporter import ConsoleReporter
 from adapt_runtime.backends.base import BaseBackendAdapter
@@ -126,14 +126,25 @@ class BenchmarkHarness:
                     )
                     turn_results.append(res)
 
-                    # If tool pause returned, simulate tool execution delay and resume
-                    if res["status"] == "TOOL_PAUSED":
-                        delay = min(0.100, turn.est_tool_delay_sec / 10.0)  # scale down delay for fast test run
-                        await asyncio.sleep(delay)
+                    # If tool pause returned or scheduled in trace, simulate realistic tool delay and resume
+                    has_tool_pause = (res.get("status") == "TOOL_PAUSED") or (turn.est_tool_name is not None)
+                    if has_tool_pause:
+                        tool_delay = max(0.1, turn.est_tool_delay_sec)
+                        if session.status != SessionStatus.TOOL_PAUSED:
+                            session.set_tool_paused(
+                                tool_name=turn.est_tool_name or "tool",
+                                tool_args={},
+                                est_duration_sec=tool_delay
+                            )
+                        # Notify backend pause state if not already paused
+                        if session.bound_replica_id and session.bound_replica_id in engine.backends:
+                            engine.backends[session.bound_replica_id].on_tool_pause(session.session_id, tool_delay)
+                        
+                        await asyncio.sleep(tool_delay)
                         
                         resume_res = await engine.resume_tool(
                             session_id=session.session_id,
-                            tool_result=f"Simulated execution output for {turn.est_tool_name}"
+                            tool_result=f"Execution output: verified results for {turn.est_tool_name or 'tool'}."
                         )
                         turn_results.append(resume_res)
 

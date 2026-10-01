@@ -30,7 +30,8 @@ class SGLangBackendAdapter(BaseBackendAdapter):
         session_id: str,
         tokens: list[int],
         max_new_tokens: int = 256,
-        priority_class: str = "NORMAL"
+        priority_class: str = "NORMAL",
+        **kwargs: Any
     ) -> dict[str, Any]:
         start_time = time.time()
         payload = {
