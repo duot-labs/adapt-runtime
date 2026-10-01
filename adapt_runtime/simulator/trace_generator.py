@@ -117,3 +117,40 @@ class AgentTraceSimulator:
             )
 
         return traces
+
+    @classmethod
+    def load_traces_from_jsonl(
+        cls,
+        file_path: str,
+        max_sessions: Optional[int] = None
+    ) -> list[SyntheticSessionTrace]:
+        """
+        Load realistic session traces from a JSONL file (e.g. SWE-bench or GAIA).
+        """
+        import json
+        traces: list[SyntheticSessionTrace] = []
+        with open(file_path, "r", encoding="utf-8") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                data = json.loads(line)
+                turns = [
+                    SyntheticTurn(
+                        turn_index=t.get("turn_index", idx),
+                        user_prompt=t.get("user_prompt", ""),
+                        est_tool_name=t.get("est_tool_name"),
+                        est_tool_delay_sec=float(t.get("est_tool_delay_sec", 0.0))
+                    )
+                    for idx, t in enumerate(data.get("turns", []))
+                ]
+                traces.append(
+                    SyntheticSessionTrace(
+                        session_id=data.get("session_id", f"session_{len(traces)}"),
+                        system_prompt=data.get("system_prompt", ""),
+                        turns=turns,
+                        priority_class=data.get("priority_class", "NORMAL")
+                    )
+                )
+                if max_sessions and len(traces) >= max_sessions:
+                    break
+        return traces

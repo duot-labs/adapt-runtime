@@ -38,16 +38,26 @@ class BenchmarkHarness:
         num_sessions: int = 12,
         turns_per_session: int = 4,
         system_prompt_length_toks: int = 2048,
-        concurrency: int = 4
+        concurrency: int = 4,
+        traces: Optional[list[SyntheticSessionTrace]] = None,
+        trace_file: Optional[str] = None,
     ) -> dict[str, Any]:
         """
         Run side-by-side benchmark comparison.
         """
-        traces = self.simulator.generate_trace_batch(
-            num_sessions=num_sessions,
-            turns_per_session=turns_per_session,
-            system_prompt_length_toks=system_prompt_length_toks
-        )
+        if trace_file is not None:
+            traces = self.simulator.load_traces_from_jsonl(trace_file, max_sessions=num_sessions)
+            num_sessions = len(traces)
+            turns_per_session = max(len(t.turns) for t in traces) if traces else turns_per_session
+        elif traces is not None:
+            num_sessions = len(traces)
+            turns_per_session = max(len(t.turns) for t in traces) if traces else turns_per_session
+        else:
+            traces = self.simulator.generate_trace_batch(
+                num_sessions=num_sessions,
+                turns_per_session=turns_per_session,
+                system_prompt_length_toks=system_prompt_length_toks
+            )
 
         logger.info(f"Starting Benchmark Run: {num_sessions} sessions, {turns_per_session} turns/session.")
 
@@ -170,4 +180,5 @@ class BenchmarkHarness:
             "ttft_p99": round(float(np.percentile(ttfts, 99)), 2) if ttfts else 0.0,
             "hit_ratio_pct": round(avg_hit_ratio, 2),
             "throughput_qps": round(len(flat_results) / max(0.001, total_wall_time), 2),
+            "ttft_samples": [round(float(x), 2) for x in ttfts],
         }

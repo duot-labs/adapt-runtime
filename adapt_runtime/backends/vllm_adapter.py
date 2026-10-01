@@ -8,6 +8,12 @@ from typing import Any, Optional
 import time
 import requests
 
+import asyncio
+try:
+    import httpx
+except ImportError:
+    httpx = None
+
 from adapt_runtime.backends.base import BaseBackendAdapter
 
 logger = logging.getLogger(__name__)
@@ -57,10 +63,18 @@ class vLLMBackendAdapter(BaseBackendAdapter):
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
 
         try:
-            # Synchronous or async HTTP call to vLLM endpoint
-            resp = requests.post(self.endpoint_url, json=payload, headers=headers, timeout=60.0)
-            resp.raise_for_status()
-            data = resp.json()
+            # Asynchronous or threaded HTTP call to vLLM endpoint
+            if httpx is not None:
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    resp = await client.post(self.endpoint_url, json=payload, headers=headers)
+                    resp.raise_for_status()
+                    data = resp.json()
+            else:
+                resp = await asyncio.to_thread(
+                    requests.post, self.endpoint_url, json=payload, headers=headers, timeout=60.0
+                )
+                resp.raise_for_status()
+                data = resp.json()
 
             gen_text = data["choices"][0]["text"]
             gen_tokens = [(abs(hash(w)) % 50000) + 1 for w in gen_text.split()]
