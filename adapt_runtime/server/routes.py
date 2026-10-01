@@ -154,3 +154,19 @@ async def get_metrics(engine: AdaptExecutionEngine = Depends(get_engine)) -> dic
     Return aggregate runtime performance metrics (TTFT, KV cache hit ratio, QPS).
     """
     return engine.telemetry.get_summary()
+
+
+@router.get("/healthz")
+@router.get("/livez")
+async def health_check(engine: AdaptExecutionEngine = Depends(get_engine)) -> dict[str, Any]:
+    """
+    Production liveness & readiness probe endpoint.
+    """
+    return {
+        "status": "healthy",
+        "service": "adapt-runtime",
+        "active_sessions": len(engine.sessions),
+        "cluster_replicas": len(engine.backends),
+    }
+
+

@@ -48,3 +48,9 @@ def test_native_agent_endpoints(client):
     # Test metrics endpoint
     resp_metrics = client.get("/v1/telemetry/metrics")
     assert resp_metrics.status_code == 200
+
+    # Test healthz endpoint
+    resp_health = client.get("/healthz")
+    assert resp_health.status_code == 200
+    assert resp_health.json()["status"] == "healthy"
+

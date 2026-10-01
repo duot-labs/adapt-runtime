@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  adapt-runtime:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: adapt_runtime_server
+    ports:
+      - "8000:8000"
+    environment:
+      - LOG_LEVEL=INFO
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+networks:
+  default:
+    name: adapt_runtime_net
