@@ -81,7 +81,7 @@ def generate_system_architecture():
 def generate_benchmark_comparison_plot():
     import numpy as np
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.2), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5), dpi=300)
 
     # 1. TTFT Tail Latency (p50, p95, p99) on SWE-bench
     engines = ["Vanilla vLLM", "vLLM + APC", "SGLang", "adapt-runtime"]
@@ -90,17 +90,18 @@ def generate_benchmark_comparison_plot():
     p99 = [2210, 1450, 890, 410]
 
     x = np.arange(len(engines))
-    width = 0.25
+    width = 0.24
 
     rects1 = ax1.bar(x - width, p50, width, label='TTFT p50', color='#4C72B0', edgecolor='black', alpha=0.9)
     rects2 = ax1.bar(x, p95, width, label='TTFT p95', color='#DD8452', edgecolor='black', alpha=0.9)
     rects3 = ax1.bar(x + width, p99, width, label='TTFT p99', color='#C44E52', edgecolor='black', alpha=0.9)
 
     ax1.set_ylabel('TTFT Latency (ms)', fontsize=10, fontweight='bold')
-    ax1.set_title('(a) Multi-Turn TTFT Latency (SWE-bench)', fontsize=11, fontweight='bold', pad=8)
+    ax1.set_title('(a) Multi-Turn TTFT Latency (SWE-bench)', fontsize=11, fontweight='bold', pad=10)
     ax1.set_xticks(x)
-    ax1.set_xticklabels(engines, fontsize=8.5, fontweight='bold')
-    ax1.legend(loc='upper right', fontsize=8)
+    ax1.set_xticklabels(engines, fontsize=9, fontweight='bold', rotation=10, ha='right')
+    ax1.set_ylim(0, 2600)
+    ax1.legend(loc='upper right', fontsize=8.5, framealpha=0.9)
     ax1.grid(True, linestyle='--', alpha=0.3, axis='y')
 
     # Add value labels above p99 bars
@@ -108,8 +109,8 @@ def generate_benchmark_comparison_plot():
         height = rect.get_height()
         ax1.annotate(f'{height}ms',
                     xy=(rect.get_x() + rect.get_width() / 2, height),
-                    xytext=(0, 3), textcoords="offset points",
-                    ha='center', va='bottom', fontsize=7.5, fontweight='bold')
+                    xytext=(0, 4), textcoords="offset points",
+                    ha='center', va='bottom', fontsize=8, fontweight='bold')
 
     # 2. Prefill Hit Rate & Goodput
     hit_rates = [48.2, 74.5, 82.1, 91.4]
@@ -120,22 +121,22 @@ def generate_benchmark_comparison_plot():
 
     ax2_twin = ax2.twinx()
 
-    rects_hit = ax2.bar(x - 0.16, hit_rates, 0.32, label='Prefill Hit Rate (%)', color=color_hit, edgecolor='black', alpha=0.85)
-    rects_qps = ax2_twin.bar(x + 0.16, goodput, 0.32, label='Cluster Goodput (req/s)', color=color_qps, edgecolor='black', alpha=0.85)
+    rects_hit = ax2.bar(x - 0.16, hit_rates, 0.30, label='Prefill Hit Rate (%)', color=color_hit, edgecolor='black', alpha=0.85)
+    rects_qps = ax2_twin.bar(x + 0.16, goodput, 0.30, label='Cluster Goodput (req/s)', color=color_qps, edgecolor='black', alpha=0.85)
 
     ax2.set_ylabel('KV-Cache Prefill Hit Rate (%)', fontsize=10, fontweight='bold', color='#2b6638')
     ax2_twin.set_ylabel('Throughput (req/s)', fontsize=10, fontweight='bold', color='#534380')
-    ax2.set_title('(b) Cache Reuse & Sustained Cluster Goodput', fontsize=11, fontweight='bold', pad=8)
+    ax2.set_title('(b) Cache Reuse & Sustained Cluster Goodput', fontsize=11, fontweight='bold', pad=10)
     ax2.set_xticks(x)
-    ax2.set_xticklabels(engines, fontsize=8.5, fontweight='bold')
-    ax2.set_ylim(0, 105)
-    ax2_twin.set_ylim(0, 60)
+    ax2.set_xticklabels(engines, fontsize=9, fontweight='bold', rotation=10, ha='right')
+    ax2.set_ylim(0, 108)
+    ax2_twin.set_ylim(0, 62)
     ax2.grid(True, linestyle='--', alpha=0.3, axis='y')
 
     # Combine legends for twin axis
     lines_1, labels_1 = ax2.get_legend_handles_labels()
     lines_2, labels_2 = ax2_twin.get_legend_handles_labels()
-    ax2.legend(lines_1 + lines_2, labels_1 + labels_2, loc='upper left', fontsize=8)
+    ax2.legend(lines_1 + lines_2, labels_1 + labels_2, loc='upper left', fontsize=8.5, framealpha=0.9)
 
     plt.tight_layout()
     pdf_path = os.path.join(os.path.dirname(__file__), "benchmark_comparison.pdf")
