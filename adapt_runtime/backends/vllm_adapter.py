@@ -3,6 +3,7 @@ Integration adapter for vLLM serving engine instances with prefix cache awarenes
 """
 
 import logging
+import sys
 from typing import Any, Optional
 import time
 import requests
