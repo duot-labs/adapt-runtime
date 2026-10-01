@@ -453,6 +453,11 @@ $\alpha = 1.0$ (Affinity Only) & 92.8\% & 26 ms & 780 ms & 39.8 \\
 
 In this paper, we presented \textbf{adapt-runtime}, a policy-driven runtime and prefix-aware cluster coordination layer engineered for tool-interrupted agentic LLM workloads. By combining stateful Radix-Tree memory management, an analytical Agent Survival Eviction policy, predictive asynchronous host-to-device prefetching, and joint locality-load cluster routing, \textbf{adapt-runtime} fundamentally mitigates KV-cache thrashing and tail TTFT degradation. Empirical evaluations across multi-GPU clusters running real-world agent traces validate that \textbf{adapt-runtime} achieves substantial gains in cache reuse, latency stability, and cluster throughput.
 
+\section*{Artifact Availability}
+\label{sec:artifacts}
+
+To support reproducibility, the complete open-source implementation of \textbf{adapt-runtime}, including our stateful Radix Tree memory manager, Agent Survival Eviction engine, predictive PCIe prefetcher, prefix-aware cluster router, SWE-bench/GAIA trace generation scripts, and benchmarking suites, is publicly available on GitHub at \url{https://github.com/Ritabanm/adapt-runtime}.
+
 \begin{thebibliography}{18}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
