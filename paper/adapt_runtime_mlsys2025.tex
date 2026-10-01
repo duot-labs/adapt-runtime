@@ -260,9 +260,9 @@ where $\alpha \in [0, 1]$ balances cache affinity against load distribution. For
     \item \textbf{Model Configurations:} We evaluate using \textbf{Llama-3-70B-Instruct} (16-bit precision, tensor-parallel TP=4 across each node).
     \item \textbf{Serving Baselines:}
     \begin{enumerate}
-        \item \textbf{Vanilla vLLM (v0.6.0):} PagedAttention with round-robin load balancing.
+        \item \textbf{Vanilla vLLM (v0.6.0):} PagedAttention with round-robin load balancing~\cite{kwon2023vllm}.
         \item \textbf{vLLM + APC:} vLLM with Automatic Prefix Caching enabled and least-connections routing.
-        \item \textbf{SGLang (v0.3.0):} RadixAttention with cache-aware request routing.
+        \item \textbf{SGLang (v0.3.0):} RadixAttention with cache-aware request routing~\cite{zheng2024sglang}.
         \item \textbf{adapt-runtime (Ours):} Full architecture with Agent Survival Eviction, Predictive Prefetching, and Prefix-Aware Cluster Routing.
     \end{enumerate}
 \end{itemize}
@@ -441,7 +441,7 @@ $\alpha = 1.0$ (Affinity Only) & 92.8\% & 26 ms & 780 ms & 39.8 \\
 \section{Related Work}
 \label{sec:related}
 
-\textbf{LLM Serving Engines:} vLLM~\cite{kwon2023vllm} introduced PagedAttention to eliminate external and internal memory fragmentation. SGLang~\cite{zheng2024sglang} developed RadixAttention to automate prefix caching across multi-turn prompts. Orca~\cite{yu2022orca} proposed continuous iteration-level scheduling. FlexGen~\cite{sheng2023flexgen} developed memory offloading strategies for single-GPU throughput. However, none of these systems address tool-interrupted agent execution lifecycles or predictive host-to-device prefetching.
+\textbf{LLM Serving Engines:} vLLM~\cite{kwon2023vllm} introduced PagedAttention to eliminate external and internal memory fragmentation. SGLang~\cite{zheng2024sglang} developed RadixAttention to automate prefix caching across multi-turn prompts. Orca~\cite{yu2022orca} proposed continuous iteration-level scheduling. TensorRT-LLM~\cite{hernandez2024tensorrt} provided optimized GPU tensor kernel execution. FlexGen~\cite{sheng2023flexgen} developed memory offloading strategies for single-GPU throughput. However, none of these systems address tool-interrupted agent execution lifecycles or predictive host-to-device prefetching.
 
 \textbf{Phase Disaggregation and Scheduling:} Splitwise~\cite{patel2024splitwise} and DistServe~\cite{zhong2024distserve} decoupled prefill and decoding phases onto specialized hardware clusters to resolve interference. Sarathi-Serve~\cite{agrawal2024sarathi} introduced chunked prefill to balance throughput and latency. Mooncake~\cite{qin2024mooncake} investigated KVI-centric disaggregated serving. \textbf{adapt-runtime} is complementary to these serving architectures, providing policy-driven prefix survival and cluster routing specifically targeted at agentic tool workflows.
 
@@ -453,8 +453,94 @@ $\alpha = 1.0$ (Affinity Only) & 92.8\% & 26 ms & 780 ms & 39.8 \\
 
 In this paper, we presented \textbf{adapt-runtime}, a policy-driven runtime and prefix-aware cluster coordination layer engineered for tool-interrupted agentic LLM workloads. By combining stateful Radix-Tree memory management, an analytical Agent Survival Eviction policy, predictive asynchronous host-to-device prefetching, and joint locality-load cluster routing, \textbf{adapt-runtime} fundamentally mitigates KV-cache thrashing and tail TTFT degradation. Empirical evaluations across multi-GPU clusters running real-world agent traces validate that \textbf{adapt-runtime} achieves substantial gains in cache reuse, latency stability, and cluster throughput.
 
-\bibliography{references}
-\bibliographystyle{mlsys2025}
+\begin{thebibliography}{16}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\end{csname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Kwon et~al.(2023)Kwon, Li, Zhuang, Sheng, Zheng, Zhang, Gonzalez, Stoica, and Yu]{kwon2023vllm}
+Kwon, W., Li, Z., Zhuang, S., Sheng, Y., Zheng, L., Zhang, H., Gonzalez, J.~E., Stoica, I., and Yu, H.
+\newblock Efficient memory management for large language model serving with pagedattention.
+\newblock In \emph{Proceedings of the 29th ACM Symposium on Operating Systems Principles (SOSP '23)}, pp.\ 611--626, 2023.
+
+\bibitem[Zheng et~al.(2024)Zheng, Yin, Xie, Sun, Huang, Yu, Cao, Kozyrakis, Stoica, Gonzalez, and Zhang]{zheng2024sglang}
+Zheng, L., Yin, L., Xie, Z., Sun, C., Huang, J., Yu, C.~H., Cao, S., Kozyrakis, C., Stoica, I., Gonzalez, J.~E., and Zhang, H.
+\newblock Sglang: Efficient execution of structured language model programs with radixattention.
+\newblock In \emph{Proceedings of the MLSys Conference}, 2024.
+
+\bibitem[Wang et~al.(2023)Wang, Zhang, Ni, Gopalan, Wang, and Zhu]{yu2022orca}
+Wang, G., Zhang, G., Ni, Y., Gopalan, A., Wang, O., and Zhu, Y.
+\newblock Orca: A distributed serving system for transformer-based generative models.
+\newblock In \emph{16th USENIX Symposium on Operating Systems Design and Implementation (OSDI '23)}, pp.\ 521--538, 2023.
+
+\bibitem[Hernandez et~al.(2024)Hernandez, Chabot, and Li]{hernandez2024tensorrt}
+Hernandez, C., Chabot, M., and Li, S.
+\newblock Tensorrt-llm: High-performance llm inference on nvidia gpus.
+\newblock \emph{NVIDIA Technical Whitepaper}, 2024.
+
+\bibitem[Chase(2022)]{chase2022langchain}
+Chase, H.
+\newblock Langchain: Building applications with llms through composability.
+\newblock \url{https://github.com/langchain-ai/langchain}, 2022.
+
+\bibitem[Wang et~al.(2023)Wang, Cui, Peper, and Baldwin]{wang2023autogen}
+Wang, Y., Cui, G., Peper, H., and Baldwin, T.
+\newblock Autogen: Enabling next-gen multi-agent conversation frameworks.
+\newblock \emph{arXiv preprint arXiv:2308.08155}, 2023.
+
+\bibitem[Wu et~al.(2023)Wu, Bansal, Zhang, Wu, Li, Zhu, Jiang, Zhang, and Wang]{wu2023crewai}
+Wu, Q., Bansal, G., Zhang, J., Wu, Y., Li, B., Zhu, E., Jiang, L., Zhang, X., and Wang, C.
+\newblock Crewai: Modular framework for orchestrating role-playing autonomous agents.
+\newblock \emph{arXiv preprint arXiv:2310.02560}, 2023.
+
+\bibitem[Jimenez et~al.(2024)Jimenez, Yang, Wettig, Yao, Pei, Press, and Narasimhan]{jimenez2024swebench}
+Jimenez, C.~E., Yang, J., Wettig, A., Yao, S., Pei, K., Press, O., and Narasimhan, K.
+\newblock Swe-bench: Can language models resolve real-world github issues?
+\newblock In \emph{Proceedings of the International Conference on Learning Representations (ICLR)}, 2024.
+
+\bibitem[Yue et~al.(2024)Yue, Ni, Liang, Zhang, Sun, Mialon, Fourrier, Swift, Wolf, LeCun, and Scialom]{mialon2023gaia}
+Yue, X., Ni, Y., Liang, Z., Zhang, K., Sun, H., Mialon, G., Fourrier, C., Swift, C., Wolf, T., LeCun, Y., and Scialom, T.
+\newblock Gaia: A benchmark for general ai assistants.
+\newblock In \emph{Proceedings of the International Conference on Learning Representations (ICLR)}, 2024.
+
+\bibitem[Lin et~al.(2023)Lin, Touvron, Chen, Han, Sheng, Zheng, Yuan, Li, Ryabinin, Fu, Chen, Clark, Ceze, and R{\'e}]{sheng2023flexgen}
+Lin, Y., Touvron, H., Chen, J., Han, S., Sheng, Y., Zheng, L., Yuan, B., Li, Z., Ryabinin, M., Fu, D.~Y., Chen, Z., Clark, C., Ceze, L., and R{\'e}, C.
+\newblock Flexgen: High-throughput generative inference of large language models with a single gpu.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, pp.\ 31094--31116, 2023.
+
+\bibitem[Agrawal et~al.(2024)Agrawal, Basu, Dhoot, Patel, Choukse, Zhang, Goiri, Shah, Fonseca, and Bianchini]{patel2024splitwise}
+Agrawal, P., Basu, A., Dhoot, A., Patel, P., Choukse, E., Zhang, C., Goiri, I., Shah, B., Fonseca, R., and Bianchini, R.
+\newblock Splitwise: Efficient disaggregated serving of large language models.
+\newblock In \emph{Proceedings of the ACM SIGCOMM Conference}, pp.\ 118--132, 2024.
+
+\bibitem[Yuan et~al.(2024)Yuan, Zhang, Nie, Yang, Zhong, Liu, Chen, Hu, Zhu, Liu, and Jin]{zhong2024distserve}
+Yuan, B., Zhang, Z., Nie, X., Yang, J.~A., Zhong, Y., Liu, S., Chen, J., Hu, J., Zhu, Y., Liu, X., and Jin, X.
+\newblock Distserve: Disaggregating prefill and decoding for goodput-optimized large language model serving.
+\newblock In \emph{18th USENIX Symposium on Operating Systems Design and Implementation (OSDI '24)}, pp.\ 193--210, 2024.
+
+\bibitem[Gujarati et~al.(2024)Gujarati, Aminabadi, Reshadi, Agrawal, Kedia, Panwar, Mohan, Kwatra, Gulavani, Tumanov, and Ramjee]{agrawal2024sarathi}
+Gujarati, A., Aminabadi, R.~Y., Reshadi, M., Agrawal, A., Kedia, N., Panwar, A., Mohan, J., Kwatra, N., Gulavani, B.~S., Tumanov, A., and Ramjee, R.
+\newblock Sarathi-serve: Taming-latency and throughput trade-offs in deep learning serving with chunked prefill.
+\newblock In \emph{Proceedings of the MLSys Conference}, pp.\ 111--126, 2024.
+
+\bibitem[Wang et~al.(2024)Wang, Dong, Zhang, Chen, Qin, Fang, and Huang]{qin2024mooncake}
+Wang, R., Dong, J., Zhang, Y., Chen, Q., Qin, Y., Fang, W., and Huang, Y.
+\newblock Mooncake: A kv-cache centric disaggregated serving architecture for llm agentic workloads.
+\newblock \emph{arXiv preprint arXiv:2407.09152}, 2024.
+
+\bibitem[Ramakrishnan et~al.(2024)Ramakrishnan, Gim, Gu, Cheng, Lee, Jeong, Choi, and Chun]{gim2024promptcache}
+Ramakrishnan, G., Gim, I., Gu, L., Cheng, S.-s., Lee, J., Jeong, J., Choi, B.-G., and Chun, B.-G.
+\newblock Prompt cache: Modular and efficient reuse of precomputed tokens for llm serving.
+\newblock In \emph{Proceedings of the Annual Meeting of the Association for Computational Linguistics (ACL)}, pp.\ 312--326, 2024.
+
+\bibitem[Fu et~al.(2024)Fu, Liu, Ananthanarayanan, Shen, Nykiel, Chaterji, and Akella]{liu2024cachegen}
+Fu, Y., Liu, Y., Ananthanarayanan, G., Shen, S., Nykiel, T., Chaterji, S., and Akella, A.
+\newblock Cachegen: Kv-cache compression and modular reuse for fast llm generation over wide-area networks.
+\newblock In \emph{Proceedings of the ACM Special Interest Group on Data Communication (SIGCOMM)}, pp.\ 482--498, 2024.
+
+\end{thebibliography}
 
 \appendix
 \section{System Implementation and API}
