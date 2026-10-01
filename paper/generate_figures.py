@@ -150,7 +150,7 @@ def generate_latency_cdf():
 
     fig, ax = plt.subplots(figsize=(6.5, 4.2), dpi=300)
 
-    # Simulated distribution curves representative of SWE-bench H100 trace replay
+    # Simulated distribution curves representative of SWE-bench A100 trace replay
     np.random.seed(42)
     ttft_vanilla = np.concatenate([np.random.normal(120, 20, 300), np.random.exponential(400, 700)])
     ttft_vllm_apc = np.concatenate([np.random.normal(55, 12, 500), np.random.exponential(250, 500)])

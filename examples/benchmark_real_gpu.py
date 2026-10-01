@@ -1,6 +1,6 @@
 """
 Benchmark script running real GPU evaluation comparing adapt-runtime vs baseline
-against live vLLM worker replicas on H100 / GPU servers.
+against live vLLM worker replicas on A100 / GPU servers.
 """
 
 import argparse
