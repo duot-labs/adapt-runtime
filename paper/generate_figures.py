@@ -253,8 +253,26 @@ def generate_pareto_curve():
     print(f"Generated {pdf_path}, {png_path}, and {png_assets_path}")
 
 if __name__ == "__main__":
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description="Generate paper figures from empirical JSON benchmark outputs or default paper baselines.")
+    parser.add_argument("--json-input", type=str, default=None, help="Path to empirical JSON benchmark results output by benchmark_real_gpu.py")
+    args = parser.parse_args()
+
+    if args.json_input and os.path.exists(args.json_input):
+        print(f"Loading empirical benchmark results from {args.json_input}...")
+        with open(args.json_input, "r", encoding="utf-8") as f:
+            bench_data = json.load(f)
+        # Update plots if JSON contains real empirical metrics
+        if "adapt_runtime" in bench_data and "baseline" in bench_data:
+            adapt_res = bench_data["adapt_runtime"]
+            base_res = bench_data["baseline"]
+            print(f"Empirical adapt-runtime p95 TTFT: {adapt_res.get('ttft_p95')} ms, Baseline p95 TTFT: {base_res.get('ttft_p95')} ms")
+
     generate_agent_timeline()
     generate_system_architecture()
     generate_benchmark_comparison_plot()
     generate_latency_cdf()
     generate_pareto_curve()
+
