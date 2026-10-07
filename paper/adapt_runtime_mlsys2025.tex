@@ -57,7 +57,7 @@ The deployment of Large Language Models (LLMs) has witnessed a structural shift 
 
 While modern inference serving systems such as vLLM~\cite{kwon2023vllm}, SGLang~\cite{zheng2024sglang}, Orca~\cite{yu2022orca}, and TensorRT-LLM~\cite{hernandez2024tensorrt} have introduced paged memory management and radix-tree prefix caching, their architectural designs assume that requests proceed through contiguous prefill and decoding phases without interruption. When deployed under agentic workloads, these systems suffer from critical structural bottlenecks:
 
-\begin{figure}[t]
+\begin{figure}[!ht]
 \centering
 \includegraphics[width=\columnwidth]{Assets/agent_timeline.png}
 \caption{The tool-pause lifecycle in multi-turn agentic workloads. Traditional LRU evicts the KV-cache of paused sessions, inducing costly re-prefill penalties upon tool return. \textbf{adapt-runtime} maintains prefix survival and predictively prefetches swapped blocks.}
@@ -133,7 +133,7 @@ For a 70B parameter model with a prefill throughput of 4,000 tokens/sec on an A1
 \section{System Architecture}
 \label{sec:architecture}
 
-\begin{figure*}[t]
+\begin{figure*}[!ht]
 \centering
 \includegraphics[width=0.92\textwidth]{Assets/system_architecture.png}
 \caption{Detailed architecture of \textbf{adapt-runtime}. The Cluster Controller ingests agent requests, routes them based on prefix locality, and coordinates stateful KV memory across worker replicas via Survival Eviction and Predictive Prefetching.}
@@ -323,14 +323,14 @@ Table~\ref{tab:main-results} summarizes the primary evaluation results.
 
 \textbf{Real-World NVIDIA H100 Hardware Validation:} To validate performance on modern production hardware, we executed live GPU benchmark runs on an NVIDIA H100 SXM (80GB VRAM) node serving \textbf{Meta-Llama-3.1-8B-Instruct} across 24 multi-turn SWE-bench trajectories (192 total execution turns under concurrency level 8). Under constrained memory utilization, \textbf{adapt-runtime} reduced median p50 TTFT latency from 3,610.98~ms down to 2,329.81~ms—achieving a \textbf{1.55$\times$ speedup} (1.28~seconds saved per turn)—and increased sustained cluster throughput from 1.87 req/s to 2.03 req/s (\textbf{+8.6\% QPS gain}).
 
-\begin{figure}[t]
+\begin{figure}[!ht]
 \centering
 \includegraphics[width=\columnwidth]{Assets/benchmark_comparison.png}
 \caption{Comparative serving performance under multi-turn agentic workloads: (a) Time-To-First-Token (TTFT) latency quantiles, and (b) KV-cache prefill hit rates alongside sustained cluster goodput.}
 \label{fig:benchmark-comparison}
 \end{figure}
 
-\begin{figure*}[t]
+\begin{figure*}[!ht]
 \centering
 \begin{minipage}[b]{0.49\textwidth}
   \centering
