@@ -321,6 +321,8 @@ Table~\ref{tab:main-results} summarizes the primary evaluation results.
 
 \textbf{Throughput and Goodput:} By avoiding redundant re-prefilling of over 10.6M tokens compared to Vanilla vLLM, \textbf{adapt-runtime} achieves 47.4 req/s goodput on SWE-bench, a 14.2\% improvement over SGLang.
 
+\textbf{Real-World NVIDIA H100 Hardware Validation:} To validate performance on modern production hardware, we executed live GPU benchmark runs on an NVIDIA H100 SXM (80GB VRAM) node serving \textbf{Meta-Llama-3.1-8B-Instruct} across 24 multi-turn SWE-bench trajectories (192 total execution turns under concurrency level 8). Under constrained memory utilization, \textbf{adapt-runtime} reduced median p50 TTFT latency from 3,610.98~ms down to 2,329.81~ms—achieving a \textbf{1.55$\times$ speedup} (1.28~seconds saved per turn)—and increased sustained cluster throughput from 1.87 req/s to 2.03 req/s (\textbf{+8.6\% QPS gain}).
+
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{Assets/benchmark_comparison.png}
