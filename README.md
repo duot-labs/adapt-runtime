@@ -8,38 +8,8 @@ A policy-driven execution runtime and prefix-aware serving layer engineered spec
 
 ## Architecture Overview
 
-```text
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                          Agentic Workload / Framework                           │
-└────────────────────────────────────────┬────────────────────────────────────────┘
-                                         │  OpenAI REST / Native Async API / CLI
-                                         ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                              adapt-runtime Serving Layer                        │
-│                 (FastAPI REST Server & Cluster Controller)                      │
-└────────────────────────────────────────┬────────────────────────────────────────┘
-                                         │
-                                         ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                             Adapt Execution Engine                              │
-│                                                                                 │
-│  ┌───────────────────────┐  ┌──────────────────────┐  ┌──────────────────────┐  │
-│  │   Tool Interrupter    │  │ Prefix-Aware Router  │  │  Stateful Cache Mgr  │  │
-│  │ (Pause/Resume/Parser) │  │  (Locality/Load-Bal) │  │(Radix/Survival/Evict)│  │
-│  └───────────────────────┘  └──────────────────────┘  └──────────────────────┘  │
-│                                                                                 │
-│  ┌───────────────────────────────────────────────────────────────────────────┐  │
-│  │                     Predictive KV-Cache Prefetcher                        │  │
-│  └───────────────────────────────────────────────────────────────────────────┘  │
-└────────────────────────────────────────┬────────────────────────────────────────┘
-                                         │  Worker Engine Adapters
-                 ┌───────────────────────┼───────────────────────┐
-                 ▼                       ▼                       ▼
-      ┌────────────────────┐   ┌───────────────────┐   ┌───────────────────┐
-      │  Simulated Backend │   │   vLLM Adapter    │   │  SGLang Adapter   │
-      │ (Stress & Bench)   │   │  (vLLM Engine)    │   │ (RadixAttention)  │
-      └────────────────────┘   └───────────────────┘   └───────────────────┘
-```
+<img width="857" height="420" alt="Screenshot 2026-10-08 at 11 53 58 PM" src="https://github.com/user-attachments/assets/bb05c65b-7c68-43aa-937b-38430733d509" />
+
 
 ---
 
